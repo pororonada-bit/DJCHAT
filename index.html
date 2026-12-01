@@ -246,35 +246,12 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--accent)}
 /* 게시판 */
 .posts{list-style:none;margin:0;padding:0;background:var(--surface);border-radius:12px;border:1px solid var(--line);overflow:hidden}
 .posts li+li{border-top:1px solid var(--line)}
-.post-row{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;border:0;background:none;padding:12px 16px;gap:12px}
+.post-row{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:12px 16px;gap:2px}
 .post-row:hover{background:var(--chip)}
-.post-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .pt{font-weight:500;overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}
 .pm{font-size:13px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
-.post-prev{display:flex;align-items:center;gap:6px;flex:none}
-.post-prev-thumb{width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--chip);border:1px solid var(--line);flex:none}
-.post-prev-emo{width:38px;height:38px;object-fit:contain;background:var(--chip);border-radius:8px;padding:3px;flex:none}
 .write{display:flex;flex-direction:column;gap:10px}
 .write textarea{min-height:240px;resize:vertical}
-.rich-toolbar{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
-.rich-toolbar .btn{padding:7px 11px}
-.rich-editor,.rich-preview{width:100%;min-height:360px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;line-height:1.85;overflow-wrap:anywhere}
-.rich-editor{outline:none;white-space:pre-wrap;word-break:break-word}
-.rich-editor:empty:before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
-.rich-editor:focus{border-color:var(--accent)}
-.rich-editor img{max-width:100%;max-height:460px;height:auto;vertical-align:middle;border-radius:9px;margin:5px 2px}
-.rich-editor img[data-dj-emoji="1"]{width:112px;height:112px;object-fit:contain;display:inline-block;vertical-align:middle}
-.rich-preview{white-space:normal;word-break:break-word}
-.rich-preview[hidden]{display:none}
-.rich-preview img{display:inline-block;max-width:100%;max-height:460px;width:auto;height:auto;object-fit:contain;vertical-align:middle;border-radius:9px;margin:5px 2px}
-.rich-preview img.post-emoji{width:112px;height:112px;max-width:42vw;max-height:none;object-fit:contain;vertical-align:middle}
-.rich-body{white-space:normal!important;overflow-wrap:anywhere}
-.rich-body p{margin:0 0 .8em}
-.rich-body img{max-width:100%;max-height:720px;height:auto;vertical-align:middle;border-radius:10px;margin:8px 2px;cursor:zoom-in}
-.rich-body img.post-emoji,.rich-preview img.post-emoji{width:120px;height:120px;max-width:42vw;max-height:none;object-fit:contain;display:inline-block;vertical-align:middle;cursor:default}
-.rich-body blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--chip);border-radius:0 8px 8px 0}
-.rich-count{font-size:13px;color:var(--muted);text-align:right}
-.rich-count.over{color:var(--warn);font-weight:700}
 .post{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
 .post h1{font-size:22px;word-break:break-word}
 .post .pm{margin:4px 0 16px}
@@ -343,7 +320,7 @@ h1{font-size:23px;font-weight:700;letter-spacing:-.03em}
 h2{font-size:13.5px;font-weight:600}
 .panel,.post,.posts,.rooms{border-radius:var(--r);box-shadow:var(--sh)}
 .panel{padding:16px 18px}
-.post-row,.room-row{padding:13px 18px;transition:background .15s}
+.post-row,.room-row{padding:14px 18px;transition:background .15s}
 .pt,.rn{font-weight:600}
 .btn{border-radius:10px;padding:8px 15px;transition:transform .08s,background .15s,filter .15s}
 .btn:hover:not(:disabled){background:var(--chip)}
@@ -462,17 +439,6 @@ button.rd:hover{text-decoration-color:currentColor}
 .pcard .pc-code{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:14px}
 .pcard .pc-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
 .pf-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
-/* 프로필 팝업: 프로필 / 작성글 탭 */
-.pcard-modal{width:min(520px,100%);max-height:min(86dvh,820px);display:flex;flex-direction:column;padding:20px 16px 16px;text-align:center}
-.pcard-modal .pc-tabs{display:flex;gap:4px;margin:12px 0 10px;padding:3px;background:var(--chip);border-radius:999px}
-.pcard-modal .pc-tabs button{flex:1;border:0;background:none;padding:7px 10px;border-radius:999px;color:var(--muted);font-weight:500;font-size:14px}
-.pcard-modal .pc-tabs button[aria-pressed="true"]{background:var(--surface);color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.pcard-modal .pc-body{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;text-align:left;margin:0 -4px;padding:0 4px}
-.pcard-modal .pc-posts{list-style:none;margin:0;padding:0}
-.pcard-modal .pc-posts li+li{border-top:1px solid var(--line)}
-.pcard-modal .pc-posts .post-row{padding:11px 8px}
-.pcard-modal .pc-posts .pt{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.pcard-modal .pc-empty{color:var(--muted);text-align:center;padding:28px 8px;font-size:14px}
 /* 관리자 활동 기록 팝업 */
 .activity-back{z-index:55}
 .activity-modal{width:min(620px,100%);max-height:min(82dvh,760px);display:flex;flex-direction:column;padding:22px 20px 18px}
@@ -1161,23 +1127,20 @@ function renderView(){
 /* ---------- 시작 화면 ---------- */
 function viewLogin(){
   renderNav(false);
-  // 빠른 시작: 닉네임만
-  const qNick=h("input",{type:"text",placeholder:"닉네임 (최대 20자)",maxlength:"20"});
-  const qBtn=h("button",{class:"btn primary"},"바로 시작하기");
+  const guestNick=h("input",{type:"text",placeholder:"게스트 닉네임 (최대 20자)",maxlength:"20"});
+  const guestBtn=h("button",{class:"btn"},"게스트로 시작");
+  const guestBox=h("div",{class:"stack",style:"display:none;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"},guestNick,guestBtn,
+    h("p",{class:"hint"},"게스트 계정은 현재 브라우저에 저장돼요. 다른 기기에서 이어서 이용하려면 회원가입을 해 주세요."));
   const quick=async()=>{
-    const n=qNick.value.trim();if(!n){toast("닉네임을 입력해 주세요");qNick.focus();return;}
-    qBtn.disabled=true;
+    const n=guestNick.value.trim();if(!n){toast("닉네임을 입력해 주세요");guestNick.focus();return;}
+    guestBtn.disabled=true;
     try{const r=await sb.auth.signInAnonymously({options:{data:{name:n.slice(0,20)}}});if(r.error)throw r.error;}
-    catch(err){
-      if(/Anonymous sign-ins are disabled/i.test(err.message||""))toast("Supabase에서 익명 로그인(Allow anonymous sign-ins)을 켜 주세요.");
-      else handleErr(err);
-    }
-    qBtn.disabled=false;
+    catch(err){if(/Anonymous sign-ins are disabled/i.test(err.message||""))toast("Supabase에서 익명 로그인(Allow anonymous sign-ins)을 켜 주세요.");else handleErr(err);}
+    guestBtn.disabled=false;
   };
-  qBtn.addEventListener("click",quick);
-  qNick.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.isComposing)quick();});
+  guestBtn.addEventListener("click",quick);
+  guestNick.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.isComposing)quick();});
 
-  // 아이디 계정 (내부적으로는 아이디@dajeongchat.app 형태로 저장)
   let mode="login";
   const email=h("input",{type:"text",placeholder:"아이디 (영문 소문자, 숫자, _ 4~20자)",autocomplete:"username",autocapitalize:"none",autocorrect:"off",spellcheck:"false",maxlength:"40"});
   const toLoginEmail=v=>v.includes("@")?v:v.toLowerCase()+"@dajeongchat.app";
@@ -1185,106 +1148,46 @@ function viewLogin(){
   const nick=h("input",{type:"text",placeholder:"닉네임 (최대 20자)",maxlength:"20"});
   const btn=h("button",{class:"btn primary"},"로그인");
   const tLogin=h("button",{"aria-pressed":"true"},"로그인");
-  const tSign=h("button",{"aria-pressed":"false"},"가입하기");
-  const setMode=m=>{mode=m;tLogin.setAttribute("aria-pressed",String(m==="login"));tSign.setAttribute("aria-pressed",String(m==="signup"));
-    nick.style.display=m==="signup"?"":"none";btn.textContent=m==="signup"?"가입하고 시작하기":"로그인";
-    pw.setAttribute("autocomplete",m==="signup"?"new-password":"current-password");};
-  tLogin.addEventListener("click",()=>setMode("login"));
-  tSign.addEventListener("click",()=>setMode("signup"));
+  const tSign=h("button",{"aria-pressed":"false"},"회원가입");
+  const setMode=m=>{mode=m;tLogin.setAttribute("aria-pressed",String(m==="login"));tSign.setAttribute("aria-pressed",String(m==="signup"));nick.style.display=m==="signup"?"":"none";btn.textContent=m==="signup"?"회원가입하고 시작하기":"로그인";pw.setAttribute("autocomplete",m==="signup"?"new-password":"current-password");};
+  tLogin.addEventListener("click",()=>setMode("login"));tSign.addEventListener("click",()=>setMode("signup"));
   const submit=async()=>{
     const id=email.value.trim(),p=pw.value,n=nick.value.trim();
     if(!id||!p){toast("아이디와 비밀번호를 입력해 주세요");return;}
     if(mode==="signup"&&!/^[a-z0-9_]{4,20}$/.test(id)){toast("아이디는 영문 소문자, 숫자, _로 4~20자여야 해요");email.focus();return;}
     if(p.length<6){toast("비밀번호는 6자 이상이어야 해요");return;}
-    const e=toLoginEmail(id);
-    if(mode==="signup"&&!n){toast("닉네임을 입력해 주세요");nick.focus();return;}
+    const e=toLoginEmail(id);if(mode==="signup"&&!n){toast("닉네임을 입력해 주세요");nick.focus();return;}
     btn.disabled=true;
     try{
       if(mode==="signup"){
         const r=await sb.auth.signUp({email:e,password:p,options:{data:{name:n.slice(0,20)}}});
-        if(r.error){
-          if(/already registered|already exists/i.test(r.error.message||"")){toast("이미 있는 아이디예요. 다른 아이디를 써 주세요.");btn.disabled=false;return;}
-          throw r.error;
-        }
+        if(r.error){if(/already registered|already exists/i.test(r.error.message||"")){toast("이미 있는 아이디예요. 다른 아이디를 써 주세요.");btn.disabled=false;return;}throw r.error;}
         if(!r.data.session)toast("가입은 됐는데 자동 로그인이 안 됐어요. Supabase에서 Confirm email이 꺼져 있는지 확인해 주세요.");
       }else{
         const r=await sb.auth.signInWithPassword({email:e,password:p});
-        if(r.error){
-          if(/Invalid login credentials/i.test(r.error.message||"")){toast("아이디 또는 비밀번호가 맞지 않아요.");btn.disabled=false;return;}
-          throw r.error;
-        }
+        if(r.error){if(/Invalid login credentials/i.test(r.error.message||"")){toast("아이디 또는 비밀번호가 맞지 않아요.");btn.disabled=false;return;}throw r.error;}
       }
-    }catch(err){handleErr(err);}
-    btn.disabled=false;
+    }catch(err){handleErr(err);}btn.disabled=false;
   };
   btn.addEventListener("click",submit);
   for(const i of [email,pw,nick])i.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.isComposing)submit();});
-  setMode("login");
-  const emailBox=h("div",{class:"stack",style:"display:none;margin-top:6px"},h("div",{class:"tabs"},tLogin,tSign),email,pw,nick,btn,
+  const emailBox=h("div",{class:"stack",style:"display:none;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:left"},h("div",{class:"tabs"},tLogin,tSign),email,pw,nick,btn,
     h("p",{class:"hint"},"아이디 계정은 다른 기기나 홈 화면 앱에서도 같은 계정으로 들어올 수 있어요. 예전에 이메일로 가입했다면 아이디 칸에 이메일을 그대로 넣으면 돼요. 비밀번호는 찾기 기능이 없으니 꼭 기억해 두세요."));
-  const toggle=h("button",{class:"link",style:"align-self:center;margin-top:8px"},"아이디로 로그인 / 가입하기");
-  toggle.addEventListener("click",()=>{const open=emailBox.style.display==="none";emailBox.style.display=open?"":"none";toggle.textContent=open?"접기":"아이디로 로그인 / 가입하기";});
-
-  $("#main").replaceChildren(h("div",{class:"welcome"},
-    h("p",{class:"logo"},"다정챗"),
-    h("p",{},"친구들과 글을 나누고 이야기하는 작은 방"),
-    h("div",{class:"stack"},qNick,qBtn,
-      h("p",{class:"hint"},"가입 없이 닉네임만으로 시작해요. 이 기기의 이 브라우저에 계정이 저장되니, 방문 기록을 지우면 다시 들어올 수 없어요."),
-      toggle,emailBox)));
-  qNick.focus();
+  const loginMain=h("button",{class:"btn primary",style:"flex:1;min-height:48px"},"로그인");
+  const signupMain=h("button",{class:"btn",style:"flex:1;min-height:48px;border-color:var(--accent);color:var(--accent)"},"회원가입");
+  const openAccount=m=>{guestBox.style.display="none";emailBox.style.display="";setMode(m);emailBox.scrollIntoView({behavior:"smooth",block:"nearest"});email.focus();};
+  loginMain.addEventListener("click",()=>openAccount("login"));signupMain.addEventListener("click",()=>openAccount("signup"));
+  const guestToggle=h("button",{class:"link",style:"font-size:13px;margin-top:18px"},"게스트로 입장하기");
+  guestToggle.addEventListener("click",()=>{const open=guestBox.style.display==="none";guestBox.style.display=open?"none":"";emailBox.style.display="none";if(open)guestNick.focus();});
+  $("#main").replaceChildren(h("div",{class:"welcome"},h("p",{class:"logo"},"다정챗"),h("p",{},"친구들과 글을 나누고 이야기하는 작은 방"),
+    h("div",{class:"row",style:"gap:10px;margin-top:30px"},loginMain,signupMain),guestToggle,guestBox,emailBox));
 }
-
 /* ---------- 게시판 ---------- */
-const RICH_POST_PREFIX="DJCHAT_RICH_V1\n";
-function isRichPost(body){return typeof body==="string"&&body.startsWith(RICH_POST_PREFIX);}
-function cleanRichPostHTML(html){
-  const doc=new DOMParser().parseFromString(String(html||""),"text/html");
-  const allowed=new Set(["p","div","br","strong","b","em","i","u","s","blockquote","h2","h3","ul","ol","li","img"]);
-  const clean=node=>{
-    if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.nodeValue||"");
-    if(node.nodeType!==Node.ELEMENT_NODE)return document.createDocumentFragment();
-    const tag=node.tagName.toLowerCase();
-    if(!allowed.has(tag)){
-      const frag=document.createDocumentFragment();
-      for(const child of [...node.childNodes])frag.append(clean(child));
-      return frag;
-    }
-    const el=document.createElement(tag);
-    if(tag==="img"){
-      const src=node.getAttribute("src")||"";
-      if(!/^https:\/\//i.test(src))return document.createDocumentFragment();
-      el.setAttribute("src",src);
-      el.setAttribute("alt",(node.getAttribute("alt")||"사진").slice(0,100));
-      const isEmoji=node.getAttribute("data-dj-emoji")==="1"||node.classList.contains("post-emoji");
-      el.className=isEmoji?"post-emoji":"post-photo";
-      if(isEmoji)el.setAttribute("data-dj-emoji","1");
-      else el.setAttribute("data-dj-photo","1");
-      el.loading="lazy";el.decoding="async";
-      return el;
-    }
-    for(const child of [...node.childNodes])el.append(clean(child));
-    return el;
-  };
-  const out=document.createElement("div");
-  for(const child of [...doc.body.childNodes])out.append(clean(child));
-  return out.innerHTML;
-}
-function fillPostBody(target,body){
-  if(isRichPost(body)){
-    target.classList.add("rich-body");
-    target.innerHTML=cleanRichPostHTML(body.slice(RICH_POST_PREFIX.length));
-    target.addEventListener("click",e=>{
-      const img=e.target.closest&&e.target.closest("img.post-photo");
-      if(img)openLightbox(img.src);
-    });
-  }else target.append(...linkify(body||""));
-  return target;
-}
 async function loadPosts(){
   try{
-    let res=await sb.from("posts").select("id,title,body,author,created_at,images,views,pinned,pinned_at,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
-    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images,views,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);}
-    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images").order("created_at",{ascending:false}).limit(200);}
+    let res=await sb.from("posts").select("id,title,author,created_at,images,views,pinned,pinned_at,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
+    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,author,created_at,images,views,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);}
+    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,author,created_at,images").order("created_at",{ascending:false}).limit(200);}
     const data=must(res);
     for(const p of data){p.likeN=(p.likes&&p.likes[0]&&p.likes[0].count)||0;p.cmtN=(p.comments&&p.comments[0]&&p.comments[0].count)||0;}
     S.posts=data;S.postsLoaded=true;
@@ -1325,41 +1228,6 @@ function viewBoard(main){
     bsearch,sorts,h("ul",{class:"posts",id:"postlist"}));
   updatePostList();
 }
-function getPostPreviewMedia(p){
-  let firstImg=(Array.isArray(p.images)&&p.images[0])||null;
-  const emojis=[];
-  const seenEmo=new Set();
-
-  if(isRichPost(p.body)){
-    const doc=new DOMParser().parseFromString(cleanRichPostHTML(p.body.slice(RICH_POST_PREFIX.length)),"text/html");
-    for(const img of doc.querySelectorAll("img")){
-      const src=img.getAttribute("src")||"";
-      if(!/^https:\/\//i.test(src))continue;
-      const isEmo=img.getAttribute("data-dj-emoji")==="1"||img.classList.contains("post-emoji");
-      if(isEmo){
-        if(!seenEmo.has(src)&&emojis.length<5){
-          seenEmo.add(src);
-          emojis.push({src,alt:img.getAttribute("alt")||"이모티콘"});
-        }
-      }else if(!firstImg){
-        firstImg=src;
-      }
-    }
-  }
-  return {firstImg,emojis};
-}
-function buildPostPreviewEl(p){
-  const {firstImg,emojis}=getPostPreviewMedia(p);
-  if(!firstImg&&!emojis.length)return null;
-  const kids=[];
-  if(firstImg){
-    kids.push(h("img",{class:"post-prev-thumb",src:firstImg,alt:"첫 번째 첨부 이미지",loading:"lazy",decoding:"async"}));
-  }
-  for(const em of emojis.slice(0,2)){
-    kids.push(h("img",{class:"post-prev-emo",src:em.src,alt:em.alt,title:em.alt,loading:"lazy",decoding:"async"}));
-  }
-  return h("span",{class:"post-prev"},...kids);
-}
 function updatePostList(){
   const ul=$("#postlist");if(!ul)return;ul.replaceChildren();
   if(!S.postsLoaded){ul.append(h("li",{class:"empty"},"불러오는 중…"));return;}
@@ -1376,146 +1244,50 @@ function updatePostList(){
   else if(mode==="comments")list.sort((a,b)=>(b.cmtN||0)-(a.cmtN||0)||t(b)-t(a));
   for(const p of [...pins,...list]){
     ul.append(h("li",{},h("button",{class:"post-row"+(p.pinned?" pinned":""),onclick:()=>go("board",{name:"post",id:p.id})},
-      h("span",{class:"post-main"},
-        h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(p.images&&p.images.length?"📷 ":"")+p.title,p.cmtN?h("span",{class:"cnt"}," ["+p.cmtN+"]"):null),
-        h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0)))),
-      buildPostPreviewEl(p))));
+      h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(p.images&&p.images.length?"📷 ":"")+p.title,p.cmtN?h("span",{class:"cnt"}," ["+p.cmtN+"]"):null),
+      h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))))));
   }
   fillNames();
 }
 function viewWrite(main){
   const title=h("input",{type:"text",placeholder:"제목",maxlength:"100"});
-  const editor=h("div",{class:"rich-editor",contenteditable:"true",role:"textbox","aria-multiline":"true","aria-label":"게시글 내용","data-placeholder":"여기에 글을 작성하세요. 사진과 이모티콘도 원하는 위치에 넣을 수 있어요."});
-  const preview=h("div",{class:"rich-preview",hidden:true});
+  const body=h("textarea",{placeholder:"내용을 입력하세요",maxlength:"5000"});
   const pdk="draft:post:"+S.uid;
-  const MAX_CHARS=100000,MAX_PHOTOS=20;
-  let savedRange=null,uploading=0;
-  try{
-    const d=JSON.parse(localStorage.getItem(pdk)||"null");
-    if(d&&(d.t||d.html||d.b)){
-      title.value=d.t||"";
-      if(d.html)editor.innerHTML=cleanRichPostHTML(d.html);
-      else if(d.b)editor.textContent=d.b;
-      setTimeout(()=>toast("쓰던 글을 불러왔어요"),200);
-    }
-  }catch(e){}
-  const count=h("div",{class:"rich-count"},"0 / 100,000자");
+  try{const d=JSON.parse(localStorage.getItem(pdk)||"null");if(d&&(d.t||d.b)){title.value=d.t||"";body.value=d.b||"";setTimeout(()=>toast("쓰던 글을 불러왔어요"),200);}}catch(e){}
+  const saveDraftPost=()=>{try{if(title.value.trim()||body.value.trim())localStorage.setItem(pdk,JSON.stringify({t:title.value,b:body.value}));else localStorage.removeItem(pdk);}catch(e){}};
+  title.addEventListener("input",saveDraftPost);body.addEventListener("input",saveDraftPost);
   const btn=h("button",{class:"btn primary"},"등록");
-  const pinChk=h("input",{type:"checkbox"});
-  const saveCaret=()=>{
-    const sel=window.getSelection();
-    if(sel&&sel.rangeCount&&editor.contains(sel.anchorNode))savedRange=sel.getRangeAt(0).cloneRange();
+  const images=[];let uploading=0;
+  const thumbs=h("div",{class:"thumbs"});
+  const addBtn=h("button",{class:"btn"},"사진 추가");
+  const drawThumbs=()=>{
+    thumbs.replaceChildren(...images.map((u,i)=>h("div",{class:"thumb"},h("img",{src:u,alt:""}),
+      h("button",{"aria-label":"사진 빼기",onclick:()=>{images.splice(i,1);drawThumbs();}},"×"))));
+    addBtn.textContent=uploading?"올리는 중…":"사진 추가 ("+images.length+"/4)";
+    addBtn.disabled=!!uploading||images.length>=4;
   };
-  const restoreCaret=()=>{
-    editor.focus();
-    const sel=window.getSelection();
-    let range=savedRange;
-    if(!range||!editor.contains(range.commonAncestorContainer)){
-      range=document.createRange();range.selectNodeContents(editor);range.collapse(false);
-    }
-    sel.removeAllRanges();sel.addRange(range);
-    return range;
-  };
-  const saveDraftPost=()=>{
-    try{
-      if(title.value.trim()||editor.textContent.trim()||editor.querySelector("img"))
-        localStorage.setItem(pdk,JSON.stringify({t:title.value,html:editor.innerHTML}));
-      else localStorage.removeItem(pdk);
-    }catch(e){}
-  };
-  const updateCount=()=>{
-    const n=(editor.innerText||editor.textContent||"").length;
-    count.textContent=n.toLocaleString("ko-KR")+" / 100,000자";
-    count.classList.toggle("over",n>MAX_CHARS);
-    btn.disabled=n>MAX_CHARS||!!uploading;
-  };
-  const insertNode=node=>{
-    const range=restoreCaret();
-    range.deleteContents();
-    range.insertNode(node);
-    const spacer=document.createTextNode("\u200b");
-    node.parentNode.insertBefore(spacer,node.nextSibling);
-    range.setStartAfter(spacer);range.collapse(true);
-    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
-    savedRange=range.cloneRange();updateCount();saveDraftPost();
-  };
-  title.addEventListener("input",saveDraftPost);
-  editor.addEventListener("input",()=>{saveCaret();updateCount();saveDraftPost();});
-  ["keyup","mouseup","touchend"].forEach(ev=>editor.addEventListener(ev,saveCaret));
-  document.addEventListener("selectionchange",()=>{if(document.activeElement===editor)saveCaret();});
-
-  const photoBtn=h("button",{class:"btn",type:"button"},"📷 사진 넣기");
-  const emojiBtn=h("button",{class:"btn",type:"button"},"😊 이모티콘");
-  const boldBtn=h("button",{class:"btn",type:"button"},"굵게");
-  const italicBtn=h("button",{class:"btn",type:"button"},"기울임");
-  const quoteBtn=h("button",{class:"btn",type:"button"},"인용문");
-  const previewBtn=h("button",{class:"btn",type:"button"},"미리보기");
-  const emoPanel=h("div",{class:"emo-panel",style:"display:none"});
-  const emoPicker=makeEmoPanel(emoPanel,e=>{
-    const img=h("img",{src:e.image_url,alt:e.name||"이모티콘","data-dj-emoji":"1",contenteditable:"false",title:e.name||"이모티콘"});
-    insertNode(img);emoPanel.style.display="none";
+  addBtn.addEventListener("click",async()=>{
+    const files=(await pickFiles(true)).slice(0,4-images.length);if(!files.length)return;
+    uploading+=files.length;drawThumbs();
+    for(const f of files){try{images.push(await uploadPhoto(f));}catch(e){handleErr(e);}uploading--;drawThumbs();}
   });
-  const format=(cmd,value)=>{restoreCaret();document.execCommand(cmd,false,value||null);saveCaret();updateCount();saveDraftPost();};
-  boldBtn.addEventListener("mousedown",e=>e.preventDefault());boldBtn.addEventListener("click",()=>format("bold"));
-  italicBtn.addEventListener("mousedown",e=>e.preventDefault());italicBtn.addEventListener("click",()=>format("italic"));
-  quoteBtn.addEventListener("mousedown",e=>e.preventDefault());quoteBtn.addEventListener("click",()=>format("formatBlock","blockquote"));
-  emojiBtn.addEventListener("mousedown",e=>e.preventDefault());
-  emojiBtn.addEventListener("click",()=>{
-    saveCaret();const open=emoPanel.style.display==="none";emoPanel.style.display=open?"":"none";if(open)emoPicker.open();
-  });
-  photoBtn.addEventListener("mousedown",e=>e.preventDefault());
-  photoBtn.addEventListener("click",async()=>{
-    saveCaret();
-    const remain=MAX_PHOTOS-editor.querySelectorAll("img[data-dj-photo]").length;
-    if(remain<=0){toast("사진은 게시글 하나에 최대 20장까지 넣을 수 있어요.");return;}
-    const files=(await pickFiles(true)).slice(0,remain);if(!files.length)return;
-    uploading=files.length;photoBtn.disabled=true;photoBtn.textContent="올리는 중…";updateCount();
-    for(const file of files){
-      try{
-        const url=await uploadPhoto(file);
-        insertNode(h("img",{src:url,alt:file.name||"사진","data-dj-photo":"1",contenteditable:"false",title:"사진"}));
-      }catch(e){handleErr(e);}
-      uploading--;updateCount();
-    }
-    photoBtn.disabled=false;photoBtn.textContent="📷 사진 넣기";
-    saveDraftPost();
-  });
-  previewBtn.addEventListener("mousedown",e=>e.preventDefault());
-  previewBtn.addEventListener("click",()=>{
-    const show=preview.hidden;
-    if(show){
-      preview.innerHTML=cleanRichPostHTML(editor.innerHTML);
-      preview.querySelectorAll("img").forEach(img=>{img.loading="eager";img.decoding="async";});
-      editor.hidden=true;preview.hidden=false;previewBtn.textContent="편집으로 돌아가기";
-    }
-    else{preview.hidden=true;editor.hidden=false;previewBtn.textContent="미리보기";editor.focus();}
-  });
+  drawThumbs();
   btn.addEventListener("click",async()=>{
-    const t=title.value.trim(),plain=editor.innerText||editor.textContent||"";
+    const t=title.value.trim(),b=body.value.trim();
     if(!t){toast("제목을 입력해 주세요");title.focus();return;}
-    if(!plain.trim()&&!editor.querySelector("img")){toast("내용을 입력해 주세요");editor.focus();return;}
-    if(plain.length>MAX_CHARS){toast("글은 100,000자까지 작성할 수 있어요.");return;}
     if(uploading){toast("사진을 올리는 중이에요. 잠시만 기다려 주세요.");return;}
     btn.disabled=true;
-    try{
-      const safeHTML=cleanRichPostHTML(editor.innerHTML);
-      const body=RICH_POST_PREFIX+safeHTML;
-      const imageUrls=[...editor.querySelectorAll("img[data-dj-photo]")].map(img=>img.src).filter(src=>/^https:\/\//i.test(src)).slice(0,MAX_PHOTOS);
-      const payload={title:t.slice(0,100),body,images:imageUrls};
-      const row=must(await sb.from("posts").insert(payload).select("id").single());
+    try{const row=must(await sb.from("posts").insert(images.length?{title:t.slice(0,100),body:b.slice(0,5000),images:images.slice(0,4)}:{title:t.slice(0,100),body:b.slice(0,5000)}).select("id").single());
       try{localStorage.removeItem(pdk);}catch(e){}
       if(S.admin&&pinChk.checked){try{must(await sb.rpc("admin_pin_post",{p_post:row.id,p_pin:true}));}catch(e){handleErr(e);}}
-      toast(S.admin&&pinChk.checked?"공지로 올렸어요":"글을 등록했어요");loadPosts();go("board",{name:"post",id:row.id});
-    }catch(e){handleErr(e);btn.disabled=false;}
+      toast(S.admin&&pinChk.checked?"공지로 올렸어요":"글을 등록했어요");loadPosts();go("board",{name:"post",id:row.id});}
+    catch(e){handleErr(e);btn.disabled=false;}
   });
+  const pinChk=h("input",{type:"checkbox"});
   main.append(h("div",{class:"head"},h("h1",{text:"글쓰기"})),
-    h("div",{class:"write"},title,
-      h("div",{class:"rich-toolbar"},boldBtn,italicBtn,quoteBtn,photoBtn,emojiBtn,previewBtn),
-      editor,preview,count,emoPanel,
-      h("p",{class:"hint"},"사진과 이모티콘은 커서가 있는 위치에 삽입돼요. 사진은 최대 20장, 글은 최대 100,000자까지 작성할 수 있어요."),
-      S.admin?h("label",{class:"check",style:"margin:0"},pinChk,"📌 공지로 올리기 (게시판 맨 위에 항상 고정)"):null,
-      h("div",{class:"row",style:"justify-content:space-between"},h("button",{class:"btn",onclick:()=>{try{localStorage.removeItem(pdk);}catch(e){}go("board");}},"취소"),btn)));
-  updateCount();title.focus();
+    h("div",{class:"write"},title,body,thumbs,
+      S.admin?h("label",{class:"check",style:"margin:0"},pinChk,"📌 공지로 올리기 (게시판 맨 위에 항상 고정)"):null,h("div",{class:"row",style:"justify-content:space-between"},addBtn,h("div",{class:"row"},h("button",{class:"btn",onclick:()=>{try{localStorage.removeItem(pdk);}catch(e){}go("board");}},"취소"),btn))));
+  title.focus();
 }
 function viewPost(main,id){
   const art=h("article",{class:"post"},h("p",{class:"empty"},"불러오는 중…"));
@@ -1598,8 +1370,8 @@ function viewPost(main,id){
       try{must(await sb.rpc("admin_pin_post",{p_post:id,p_pin:!post.pinned}));toast(post.pinned?"공지에서 내렸어요":"공지로 고정했어요");await loadPost();loadPosts();}
       catch(e){handleErr(e);pinBtn.disabled=false;}});
     art.replaceChildren(post.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,h("h1",{},post.title),h("div",{class:"pm"},nameSpan(post.author,true),h("span",{},fmt(post.created_at)),h("span",{},"조회 "+(post.views||0))),
-      fillPostBody(h("div",{class:"body"}),post.body||""),
-      !isRichPost(post.body)&&post.images&&post.images.length?h("div",{class:"imgs"},post.images.map(u=>photoLink(u))):null,
+      h("div",{class:"body"},linkify(post.body||"")),
+      post.images&&post.images.length?h("div",{class:"imgs"},post.images.map(u=>photoLink(u))):null,
       rxBox,h("div",{class:"post-actions"},likeBtn,pinBtn,del));
     fillNames();
   };
@@ -2452,7 +2224,7 @@ async function showProfile(uid){
   const back=h("div",{class:"guide-back",role:"dialog","aria-modal":"true","aria-label":"프로필"});
   const onKey=e=>{if(e.key==="Escape")close();};
   const close=()=>{back.remove();document.removeEventListener("keydown",onKey);};
-  back.append(h("div",{class:"guide pcard pcard-modal"},h("p",{class:"hint"},"불러오는 중…")));
+  back.append(h("div",{class:"guide pcard"},h("p",{class:"hint"},"불러오는 중…")));
   back.addEventListener("click",e=>{if(e.target===back)close();});
   document.addEventListener("keydown",onKey);document.body.append(back);
   try{await fetchProfiles([uid]);}catch(e){}
@@ -2469,74 +2241,13 @@ async function showProfile(uid){
     if(S.avatar[uid])mod.push(twoStep(h("button",{class:"btn danger"},"사진 지우기"),"사진 지우기","한 번 더 누르면 지워요",()=>clear(true,false)));
     if(bio)mod.push(twoStep(h("button",{class:"btn danger"},"소개 지우기"),"소개 지우기","한 번 더 누르면 지워요",()=>clear(false,true)));
   }
-
-  let tab="profile";
-  let userPosts=null;
-  const body=h("div",{class:"pc-body"});
-  const tabs=h("div",{class:"pc-tabs",role:"tablist"});
-  const card=h("div",{class:"guide pcard pcard-modal"});
-  const openPost=id=>{close();go("board",{name:"post",id});};
-
-  const drawProfilePane=()=>h("div",{style:"text-align:center;padding:4px 0 8px"},
+  back.replaceChildren(h("div",{class:"guide pcard"},
+    h("div",{class:"pc-top"},avEl(uid,false,"xl")),
+    h("h2",{class:"pc-name"},nameSpan(uid)),
     h("p",{class:"pc-bio"+(bio?"":" none")},bio||"한 줄 소개가 없어요."),
     code?h("div",{class:"pc-code"},h("span",{class:"hint"},"친구 코드"),h("button",{class:"code",title:"복사",onclick:()=>copy(code)},code)):null,
     h("div",{class:"pc-act"},act),
-    mod.length?h("div",{class:"pc-act",style:"margin-top:10px"},mod):null
-  );
-
-  const drawPostsPane=()=>{
-    if(userPosts===null)return h("p",{class:"pc-empty"},"불러오는 중…");
-    if(!userPosts.length)return h("p",{class:"pc-empty"},"아직 작성한 글이 없어요.");
-    const ul=h("ul",{class:"pc-posts"});
-    for(const p of userPosts){
-      ul.append(h("li",{},h("button",{class:"post-row"+(p.pinned?" pinned":""),onclick:()=>openPost(p.id)},
-        h("span",{class:"post-main"},
-          h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(p.images&&p.images.length?"📷 ":"")+p.title,p.cmtN?h("span",{class:"cnt"}," ["+p.cmtN+"]"):null),
-          h("span",{class:"pm"},h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),h("span",{},"댓글 "+(p.cmtN||0)))),
-        buildPostPreviewEl(p))));
-    }
-    return ul;
-  };
-
-  const drawTabs=()=>{
-    tabs.replaceChildren(
-      h("button",{role:"tab","aria-pressed":String(tab==="profile"),onclick:()=>{tab="profile";draw();}},"프로필"),
-      h("button",{role:"tab","aria-pressed":String(tab==="posts"),onclick:()=>{tab="posts";draw();loadUserPosts();}},"작성한 글"+(userPosts&&userPosts.length?" · "+userPosts.length:""))
-    );
-  };
-
-  const draw=()=>{
-    drawTabs();
-    body.replaceChildren(tab==="profile"?drawProfilePane():drawPostsPane());
-    paintNames();
-  };
-
-  const loadUserPosts=async()=>{
-    if(userPosts!==null){draw();return;}
-    draw();
-    try{
-      let res=await sb.from("posts").select("id,title,body,author,created_at,images,views,pinned,pinned_at,likes(count),comments(count)").eq("author",uid).order("created_at",{ascending:false}).limit(80);
-      if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images,views,likes(count),comments(count)").eq("author",uid).order("created_at",{ascending:false}).limit(80);}
-      if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images").eq("author",uid).order("created_at",{ascending:false}).limit(80);}
-      const data=must(res);
-      for(const p of data){p.likeN=(p.likes&&p.likes[0]&&p.likes[0].count)||0;p.cmtN=(p.comments&&p.comments[0]&&p.comments[0].count)||0;}
-      userPosts=data;
-    }catch(e){
-      console.warn("profile posts",e);
-      userPosts=[];
-      toast("작성한 글을 불러오지 못했어요.");
-    }
-    if(back.isConnected)draw();
-  };
-
-  card.append(
-    h("div",{class:"pc-top",style:"margin-bottom:0"},avEl(uid,false,"xl")),
-    h("h2",{class:"pc-name",style:"margin-bottom:2px"},nameSpan(uid)),
-    tabs,
-    body
-  );
-  back.replaceChildren(card);
-  draw();
+    mod.length?h("div",{class:"pc-act",style:"margin-top:10px"},mod):null));
   paintNames();
 }
 function profilePanel(){
@@ -2577,13 +2288,6 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
-  {id:"2026-12-01-profile-posts",date:"12월 1일",title:"프로필에서 작성한 글 보기",items:[
-    "이름이나 프로필 사진을 누르면 뜨는 프로필 창에 '작성한 글' 탭이 추가됐어요.",
-    "그 사람이 올린 게시글을 목록으로 볼 수 있고, 첫 이미지·이모티콘 미리보기도 함께 보여요.",
-    "글을 누르면 바로 해당 게시글 상세로 들어가요."]},
-  {id:"2026-12-01-post-preview",date:"12월 1일",title:"게시판 목록 미리보기 추가",items:[
-    "게시판 목록에서 게시글의 첫 번째 첨부 이미지와 본문에 넣은 사이트 이모티콘을 미리 볼 수 있어요.",
-    "글을 직접 눌러 들어가지 않아도 어떤 사진이나 이모티콘이 담긴 글인지 한눈에 확인할 수 있어요."]},
   {id:"2026-12-01-activity-popup",date:"12월 1일",title:"관리자 활동 기록 팝업 개선",items:[
     "관리 화면에서 사람별 활동 기록을 누르면 별도의 팝업 창으로 열려요.",
     "팝업 안에서 기록을 확인하고 닫기 버튼, 바깥 영역 클릭 또는 Esc 키로 닫을 수 있어요."]},
