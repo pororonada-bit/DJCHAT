@@ -256,6 +256,14 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--accent)}
 .post h1{font-size:22px;word-break:break-word}
 .post .pm{margin:4px 0 16px}
 .post .body{white-space:pre-wrap;word-break:break-word;line-height:1.75}
+.post .body .rich-block{margin:0 0 8px}
+.post .body .rich-paragraph{margin:0 0 10px}
+.post .body .post-photo{display:block;max-width:min(100%,560px);max-height:620px;width:auto;height:auto;object-fit:contain;border-radius:10px;margin:10px 0;cursor:zoom-in}
+.post .body .post-emoji{display:inline-block;width:120px;height:120px;max-width:42vw;object-fit:contain;vertical-align:middle;margin:4px 3px;cursor:zoom-in}
+.post-preview{display:flex;align-items:center;gap:9px;max-width:100%;margin-top:7px;color:var(--muted);font-size:13px;overflow:hidden}
+.post-preview img{width:54px;height:54px;object-fit:cover;border-radius:8px;flex:none;background:var(--chip)}
+.post-preview-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
 .post-actions{display:flex;gap:8px;align-items:center;margin-top:20px;flex-wrap:wrap}
 .like[aria-pressed="true"]{background:var(--chip);color:var(--accent);border-color:var(--accent)}
 .comments{margin-top:18px}
@@ -814,6 +822,67 @@ function linkify(text){
   if(last<s.length)out.push(s.slice(last));
   return out.length?out:[s];
 }
+/* 게시판 리치 본문: 허용한 태그만 DOM으로 옮겨 HTML 코드가 글자로 보이지 않게 해요.
+   스크립트·이벤트 속성·외부 임베드는 모두 제거합니다. */
+function richPostSource(value){
+  let source=String(value==null?"":value);
+  source=source.replace(/^\s*D1CHAT_RICH_V1\s*/,"");
+  return source;
+}
+function postImageUrls(value){
+  const source=richPostSource(value),urls=[];
+  if(!source.includes("<"))return urls;
+  try{
+    const doc=new DOMParser().parseFromString(source,"text/html");
+    for(const img of doc.querySelectorAll("img")){
+      const raw=img.getAttribute("src")||"";
+      try{const u=new URL(raw,location.href);if((u.protocol==="https:"||u.protocol==="http:")&&!urls.includes(u.href))urls.push(u.href);}catch(e){}
+    }
+  }catch(e){}
+  return urls;
+}
+function renderPostBody(value){
+  const source=richPostSource(value),fragment=document.createDocumentFragment();
+  if(!source.includes("<")){fragment.append(...linkify(source));return fragment;}
+  let parsed;
+  try{parsed=new DOMParser().parseFromString(source,"text/html");}
+  catch(e){fragment.append(document.createTextNode(source));return fragment;}
+  const allowed=new Set(["DIV","BR","IMG","P","SPAN","B","STRONG","I","EM","U","BLOCKQUOTE","UL","OL","LI","H1","H2","H3"]);
+  const walk=(node,parent)=>{
+    if(node.nodeType===Node.TEXT_NODE){parent.append(...linkify(node.nodeValue||""));return;}
+    if(node.nodeType!==Node.ELEMENT_NODE)return;
+    const tag=node.tagName;
+    if(!allowed.has(tag)){for(const child of node.childNodes)walk(child,parent);return;}
+    if(tag==="IMG"){
+      const raw=node.getAttribute("src")||"";
+      try{
+        const u=new URL(raw,location.href);
+        if(u.protocol!=="https:"&&u.protocol!=="http:")return;
+        const cls=(node.getAttribute("class")||"").split(/\s+/);
+        const isEmoji=cls.includes("post-emoji");
+        const img=h("img",{src:u.href,alt:(node.getAttribute("alt")|| (isEmoji?"이모티콘":"게시글 사진")).slice(0,120),loading:"lazy",decoding:"async",class:isEmoji?"post-emoji":"post-photo"});
+        img.addEventListener("click",()=>openLightbox(u.href));
+        parent.append(img);
+      }catch(e){}
+      return;
+    }
+    const el=document.createElement(tag.toLowerCase());
+    if(tag==="DIV"||tag==="P")el.className=tag==="DIV"?"rich-block":"rich-paragraph";
+    for(const child of node.childNodes)walk(child,el);
+    parent.append(el);
+  };
+  for(const child of parsed.body.childNodes)walk(child,fragment);
+  return fragment;
+}
+function postPreviewNode(post){
+  const image=(post.images&&post.images[0])||postImageUrls(post.body||"")[0];
+  const plain=richPostSource(post.body||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+  if(!image&&!plain)return null;
+  const children=[];
+  if(image)children.push(h("img",{src:image,alt:"게시글 첨부 이미지",loading:"lazy"}));
+  if(plain)children.push(h("span",{class:"post-preview-text"},plain.slice(0,110)));
+  return h("span",{class:"post-preview"},...children);
+}
 
 /* 사진 크게 보기 (앱 안에서, 뒤로가기로 닫혀요) */
 let lbFinish=null;
@@ -1185,9 +1254,9 @@ function viewLogin(){
 /* ---------- 게시판 ---------- */
 async function loadPosts(){
   try{
-    let res=await sb.from("posts").select("id,title,author,created_at,images,views,pinned,pinned_at,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
-    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,author,created_at,images,views,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);}
-    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,author,created_at,images").order("created_at",{ascending:false}).limit(200);}
+    let res=await sb.from("posts").select("id,title,body,author,created_at,images,views,pinned,pinned_at,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
+    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images,views,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);}
+    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images").order("created_at",{ascending:false}).limit(200);}
     const data=must(res);
     for(const p of data){p.likeN=(p.likes&&p.likes[0]&&p.likes[0].count)||0;p.cmtN=(p.comments&&p.comments[0]&&p.comments[0].count)||0;}
     S.posts=data;S.postsLoaded=true;
@@ -1245,7 +1314,7 @@ function updatePostList(){
   for(const p of [...pins,...list]){
     ul.append(h("li",{},h("button",{class:"post-row"+(p.pinned?" pinned":""),onclick:()=>go("board",{name:"post",id:p.id})},
       h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(p.images&&p.images.length?"📷 ":"")+p.title,p.cmtN?h("span",{class:"cnt"}," ["+p.cmtN+"]"):null),
-      h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))))));
+      h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))),postPreviewNode(p))));
   }
   fillNames();
 }
@@ -1370,7 +1439,7 @@ function viewPost(main,id){
       try{must(await sb.rpc("admin_pin_post",{p_post:id,p_pin:!post.pinned}));toast(post.pinned?"공지에서 내렸어요":"공지로 고정했어요");await loadPost();loadPosts();}
       catch(e){handleErr(e);pinBtn.disabled=false;}});
     art.replaceChildren(post.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,h("h1",{},post.title),h("div",{class:"pm"},nameSpan(post.author,true),h("span",{},fmt(post.created_at)),h("span",{},"조회 "+(post.views||0))),
-      h("div",{class:"body"},linkify(post.body||"")),
+      h("div",{class:"body"},renderPostBody(post.body||"")),
       post.images&&post.images.length?h("div",{class:"imgs"},post.images.map(u=>photoLink(u))):null,
       rxBox,h("div",{class:"post-actions"},likeBtn,pinBtn,del));
     fillNames();
