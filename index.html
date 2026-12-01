@@ -1178,7 +1178,7 @@ function viewLogin(){
   const openAccount=m=>{guestBox.style.display="none";emailBox.style.display="";setMode(m);emailBox.scrollIntoView({behavior:"smooth",block:"nearest"});email.focus();};
   loginMain.addEventListener("click",()=>openAccount("login"));signupMain.addEventListener("click",()=>openAccount("signup"));
   const guestToggle=h("button",{class:"link",style:"font-size:13px;margin-top:18px"},"게스트로 입장하기");
-  guestToggle.addEventListener("click",()=>{const open=guestBox.style.display==="none";guestBox.style.display=open?"none":"";emailBox.style.display="none";if(open)guestNick.focus();});
+  guestToggle.addEventListener("click",()=>{const open=guestBox.style.display==="none";guestBox.style.display=open?"":"none";emailBox.style.display="none";if(open)guestNick.focus();});
   $("#main").replaceChildren(h("div",{class:"welcome"},h("p",{class:"logo"},"다정챗"),h("p",{},"친구들과 글을 나누고 이야기하는 작은 방"),
     h("div",{class:"row",style:"gap:10px;margin-top:30px"},loginMain,signupMain),guestToggle,guestBox,emailBox));
 }
@@ -2288,6 +2288,10 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
+  {id:"2026-12-01-login-screen",date:"12월 1일",title:"로그인 화면 개편",items:[
+    "사이트에 접속하면 로그인과 회원가입 버튼이 메인 화면에 크게 표시돼요.",
+    "게스트 로그인은 작은 글씨로 배치해 화면을 더욱 깔끔하게 정리했어요.",
+    "로그인, 회원가입, 게스트 입장 화면을 구분해 이용하기 편리해졌어요."]},
   {id:"2026-12-01-activity-popup",date:"12월 1일",title:"관리자 활동 기록 팝업 개선",items:[
     "관리 화면에서 사람별 활동 기록을 누르면 별도의 팝업 창으로 열려요.",
     "팝업 안에서 기록을 확인하고 닫기 버튼, 바깥 영역 클릭 또는 Esc 키로 닫을 수 있어요."]},
