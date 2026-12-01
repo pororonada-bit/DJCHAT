@@ -439,6 +439,16 @@ button.rd:hover{text-decoration-color:currentColor}
 .pcard .pc-code{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:14px}
 .pcard .pc-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
 .pf-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+/* 관리자 활동 기록 팝업 */
+.activity-back{z-index:55}
+.activity-modal{width:min(620px,100%);max-height:min(82dvh,760px);display:flex;flex-direction:column;padding:22px 20px 18px}
+.activity-modal .activity-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:8px -4px 12px;padding:0 4px}
+.activity-modal .activity-scroll .ulist li{display:block;padding:12px 8px}
+.activity-modal .activity-scroll .fn{display:block;font-weight:700}
+.activity-modal .activity-scroll .sub{margin-top:2px}
+.activity-modal .activity-content{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;line-height:1.65}
+.activity-modal .activity-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+
 </style>
 </head>
 <body>
@@ -1478,28 +1488,34 @@ function viewAdmin(main){
   const ul=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
   const rl=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
   let users=[],loginIds={},supers={};
-  const activityPanel=h("div",{class:"panel",style:"display:none"});
+  const activityPanel=h("div",{class:"guide-back activity-back",style:"display:none",role:"dialog","aria-modal":"true","aria-label":"관리자 활동 기록"});
+  const activityModal=h("div",{class:"guide activity-modal"});
   const activityTitle=h("h2",{},"활동 기록");
   const activityHint=h("p",{class:"hint"},"관리 목적으로 확인하는 기록입니다. 열람 내역은 서버에 저장됩니다.");
   const activityList=h("ul",{class:"ulist"});
   const closeActivity=h("button",{class:"btn"},"닫기");
-  closeActivity.addEventListener("click",()=>{activityPanel.style.display="none";});
-  activityPanel.append(activityTitle,activityHint,activityList,closeActivity);
+  const closeActivityPopup=()=>{activityPanel.style.display="none";document.removeEventListener("keydown",activityKeyHandler);};
+  const activityKeyHandler=e=>{if(e.key==="Escape")closeActivityPopup();};
+  closeActivity.addEventListener("click",closeActivityPopup);
+  activityPanel.addEventListener("click",e=>{if(e.target===activityPanel)closeActivityPopup();});
+  activityModal.append(activityTitle,activityHint,h("div",{class:"activity-scroll"},activityList),h("div",{class:"activity-actions"},closeActivity));
+  activityPanel.append(activityModal);
   const showActivity=async u=>{
+    if(!S.isAdmin||!S.admin){toast("관리자 모드에서만 확인할 수 있어요.");return;}
     activityPanel.style.display="";
     activityTitle.textContent=u.name+"님의 활동 기록";
     activityList.replaceChildren(h("li",{class:"empty"},"불러오는 중…"));
-    activityPanel.scrollIntoView({behavior:"smooth",block:"start"});
+    document.addEventListener("keydown",activityKeyHandler);
     try{
       const rows=must(await sb.rpc("admin_user_activity",{p_user:u.id,p_limit:200}));
       if(!rows.length){activityList.replaceChildren(h("li",{class:"empty"},"확인할 활동 기록이 없어요."));return;}
       activityList.replaceChildren(...rows.map(r=>h("li",{},
         h("span",{class:"fn"},r.kind==="post"?"📝 게시글":"💬 "+(r.room_name||"채팅 메시지")),
         h("span",{class:"sub"},new Date(r.created_at).toLocaleString("ko-KR")),
-        h("p",{style:"white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0"},r.content||"(내용 없음)"))));
+        h("p",{class:"activity-content"},r.content||"(내용 없음)"))));
     }catch(e){
       console.warn("admin activity",e);
-      activityList.replaceChildren(h("li",{class:"empty"},"활동 기록을 불러오지 못했어요. 관리자 활동 기록 SQL을 먼저 실행했는지 확인해 주세요."));
+      activityList.replaceChildren(h("li",{class:"empty"},"활동 기록을 불러오지 못했어요. 관리자 활동 기록 SQL과 서버 권한 설정을 확인해 주세요."));
     }
   };
   const drawUsers=()=>{
@@ -2290,6 +2306,9 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
+  {id:"2026-12-01-activity-popup",date:"12월 1일",title:"관리자 활동 기록 팝업 개선",items:[
+    "관리 화면에서 사람별 활동 기록을 누르면 별도의 팝업 창으로 열려요.",
+    "팝업 안에서 기록을 확인하고 닫기 버튼, 바깥 영역 클릭 또는 Esc 키로 닫을 수 있어요."]},
   {id:"2026-12-01",date:"12월 1일",title:"게시글 조회수 기능 추가",items:[
     "게시판 게시글의 조회수를 확인할 수 있어요. 게시글 목록과 상세 페이지에 조회수가 표시돼요.",
     "같은 브라우저 세션에서는 같은 게시글의 조회수가 한 번만 올라가도록 개선했어요."]},
