@@ -545,6 +545,31 @@ function handleErr(e){
 }
 function must(res){if(res.error)throw res.error;return res.data;}
 
+/* 게시글 조회 세션: 같은 탭 세션에서는 새로고침/재방문해도 같은 ID를 사용해 중복 집계를 막아요 */
+function getPostViewSessionId(){
+  const key="djchat-post-view-session";
+  try{
+    let id=sessionStorage.getItem(key);
+    if(!id){
+      id=crypto.randomUUID?crypto.randomUUID():("s-"+Date.now()+"-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
+      sessionStorage.setItem(key,id);
+    }
+    return id;
+  }catch(e){
+    // sessionStorage를 사용할 수 없는 환경에서도 페이지 기능은 계속 동작해요.
+    return "fallback-"+S.uid;
+  }
+}
+async function recordPostView(postId){
+  try{
+    const count=must(await sb.rpc("record_post_view",{p_post_id:postId,p_session_id:getPostViewSessionId()}));
+    return Number(count)||0;
+  }catch(e){
+    console.warn("post view:",e);
+    return null;
+  }
+}
+
 /* 사진 */
 function pickFiles(multiple){return new Promise(res=>{const i=h("input",{type:"file",accept:"image/*",multiple:!!multiple,style:"display:none"});i.addEventListener("change",()=>{res([...i.files]);i.remove();});document.body.append(i);i.click();});}
 async function shrink(file){
@@ -1168,8 +1193,8 @@ function viewLogin(){
 /* ---------- 게시판 ---------- */
 async function loadPosts(){
   try{
-    let res=await sb.from("posts").select("id,title,author,created_at,images,pinned,pinned_at,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
-    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,author,created_at,images,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);}
+    let res=await sb.from("posts").select("id,title,author,created_at,images,views,pinned,pinned_at,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
+    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,author,created_at,images,views,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);}
     if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,author,created_at,images").order("created_at",{ascending:false}).limit(200);}
     const data=must(res);
     for(const p of data){p.likeN=(p.likes&&p.likes[0]&&p.likes[0].count)||0;p.cmtN=(p.comments&&p.comments[0]&&p.comments[0].count)||0;}
@@ -1228,7 +1253,7 @@ function updatePostList(){
   for(const p of [...pins,...list]){
     ul.append(h("li",{},h("button",{class:"post-row"+(p.pinned?" pinned":""),onclick:()=>go("board",{name:"post",id:p.id})},
       h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(p.images&&p.images.length?"📷 ":"")+p.title,p.cmtN?h("span",{class:"cnt"}," ["+p.cmtN+"]"):null),
-      h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))))));
+      h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))))));
   }
   fillNames();
 }
@@ -1352,7 +1377,7 @@ function viewPost(main,id){
     if(pinBtn)pinBtn.addEventListener("click",async()=>{pinBtn.disabled=true;
       try{must(await sb.rpc("admin_pin_post",{p_post:id,p_pin:!post.pinned}));toast(post.pinned?"공지에서 내렸어요":"공지로 고정했어요");await loadPost();loadPosts();}
       catch(e){handleErr(e);pinBtn.disabled=false;}});
-    art.replaceChildren(post.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,h("h1",{},post.title),h("div",{class:"pm"},nameSpan(post.author,true),h("span",{},fmt(post.created_at))),
+    art.replaceChildren(post.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,h("h1",{},post.title),h("div",{class:"pm"},nameSpan(post.author,true),h("span",{},fmt(post.created_at)),h("span",{},"조회 "+(post.views||0))),
       h("div",{class:"body"},linkify(post.body||"")),
       post.images&&post.images.length?h("div",{class:"imgs"},post.images.map(u=>photoLink(u))):null,
       rxBox,h("div",{class:"post-actions"},likeBtn,pinBtn,del));
@@ -1375,6 +1400,10 @@ function viewPost(main,id){
     const t=cInput.value.trim();if(!t)return;cBtn.disabled=true;
     try{must(await sb.from("comments").insert({post_id:id,text:t.slice(0,1000)}));cInput.value="";loadComments();}
     catch(e){handleErr(e);}cBtn.disabled=false;
+  });
+  // RPC가 세션별 중복 여부를 DB에서 원자적으로 확인한 뒤 조회수를 반영해요.
+  recordPostView(id).then(count=>{
+    if(count!==null&&post&&post.id===id){post.views=count;draw();}
   });
   loadPost();loadLikes();loadComments();loadPR();
   const rc=debounce(loadComments),rl=debounce(loadLikes),rp=debounce(loadPost);
@@ -2234,6 +2263,9 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
+  {id:"2026-12-01",date:"12월 1일",title:"게시글 조회수 기능 추가",items:[
+    "게시판 게시글의 조회수를 확인할 수 있어요. 게시글 목록과 상세 페이지에 조회수가 표시돼요.",
+    "같은 브라우저 세션에서는 같은 게시글의 조회수가 한 번만 올라가도록 개선했어요."]},
   {id:"2026-11-06",date:"11월 6일",title:"관리자 기능과 도배 방지",items:[
     "채팅을 10초에 12개 넘게 보내려 하면 잠깐 쉬어 달라는 안내가 떠요. 글이나 댓글을 짧은 시간에 너무 많이 올리거나, 채팅을 20초에 100개 이상 보내면 자동으로 차단돼요. 차단은 관리자가 풀 수 있어요.",
     "설정 → 내 정보에서 비밀번호를 바꿀 수 있어요. 잊었다면 관리자에게 말해 주세요. 관리자가 임시 비밀번호를 정해 줄 수 있고, 원래 비밀번호는 누구도 볼 수 없어요.",
