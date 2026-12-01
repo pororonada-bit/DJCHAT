@@ -250,6 +250,9 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--accent)}
 .post-row:hover{background:var(--chip)}
 .pt{font-weight:500;overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}
 .pm{font-size:13px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.post-prev{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
+.post-prev-thumb{width:54px;height:54px;border-radius:8px;object-fit:cover;background:var(--chip);border:1px solid var(--line);flex:none}
+.post-prev-emo{width:34px;height:34px;object-fit:contain;background:var(--chip);border-radius:8px;padding:2px;flex:none}
 .write{display:flex;flex-direction:column;gap:10px}
 .write textarea{min-height:240px;resize:vertical}
 .rich-toolbar{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
@@ -1267,9 +1270,9 @@ function fillPostBody(target,body){
 }
 async function loadPosts(){
   try{
-    let res=await sb.from("posts").select("id,title,author,created_at,images,views,pinned,pinned_at,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
-    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,author,created_at,images,views,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);}
-    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,author,created_at,images").order("created_at",{ascending:false}).limit(200);}
+    let res=await sb.from("posts").select("id,title,body,author,created_at,images,views,pinned,pinned_at,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
+    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images,views,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);}
+    if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images").order("created_at",{ascending:false}).limit(200);}
     const data=must(res);
     for(const p of data){p.likeN=(p.likes&&p.likes[0]&&p.likes[0].count)||0;p.cmtN=(p.comments&&p.comments[0]&&p.comments[0].count)||0;}
     S.posts=data;S.postsLoaded=true;
@@ -1310,6 +1313,41 @@ function viewBoard(main){
     bsearch,sorts,h("ul",{class:"posts",id:"postlist"}));
   updatePostList();
 }
+function getPostPreviewMedia(p){
+  let firstImg=(Array.isArray(p.images)&&p.images[0])||null;
+  const emojis=[];
+  const seenEmo=new Set();
+
+  if(isRichPost(p.body)){
+    const doc=new DOMParser().parseFromString(cleanRichPostHTML(p.body.slice(RICH_POST_PREFIX.length)),"text/html");
+    for(const img of doc.querySelectorAll("img")){
+      const src=img.getAttribute("src")||"";
+      if(!/^https:\/\//i.test(src))continue;
+      const isEmo=img.getAttribute("data-dj-emoji")==="1"||img.classList.contains("post-emoji");
+      if(isEmo){
+        if(!seenEmo.has(src)&&emojis.length<5){
+          seenEmo.add(src);
+          emojis.push({src,alt:img.getAttribute("alt")||"이모티콘"});
+        }
+      }else if(!firstImg){
+        firstImg=src;
+      }
+    }
+  }
+  return {firstImg,emojis};
+}
+function buildPostPreviewEl(p){
+  const {firstImg,emojis}=getPostPreviewMedia(p);
+  if(!firstImg&&!emojis.length)return null;
+  const kids=[];
+  if(firstImg){
+    kids.push(h("img",{class:"post-prev-thumb",src:firstImg,alt:"첫 번째 첨부 이미지",loading:"lazy",decoding:"async"}));
+  }
+  for(const em of emojis){
+    kids.push(h("img",{class:"post-prev-emo",src:em.src,alt:em.alt,title:em.alt,loading:"lazy",decoding:"async"}));
+  }
+  return h("span",{class:"post-prev"},...kids);
+}
 function updatePostList(){
   const ul=$("#postlist");if(!ul)return;ul.replaceChildren();
   if(!S.postsLoaded){ul.append(h("li",{class:"empty"},"불러오는 중…"));return;}
@@ -1327,6 +1365,7 @@ function updatePostList(){
   for(const p of [...pins,...list]){
     ul.append(h("li",{},h("button",{class:"post-row"+(p.pinned?" pinned":""),onclick:()=>go("board",{name:"post",id:p.id})},
       h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(p.images&&p.images.length?"📷 ":"")+p.title,p.cmtN?h("span",{class:"cnt"}," ["+p.cmtN+"]"):null),
+      buildPostPreviewEl(p),
       h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))))));
   }
   fillNames();
@@ -2464,6 +2503,9 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
+  {id:"2026-12-01-post-preview",date:"12월 1일",title:"게시판 목록 미리보기 추가",items:[
+    "게시판 목록에서 게시글의 첫 번째 첨부 이미지와 본문에 넣은 사이트 이모티콘을 미리 볼 수 있어요.",
+    "글을 직접 눌러 들어가지 않아도 어떤 사진이나 이모티콘이 담긴 글인지 한눈에 확인할 수 있어요."]},
   {id:"2026-12-01-activity-popup",date:"12월 1일",title:"관리자 활동 기록 팝업 개선",items:[
     "관리 화면에서 사람별 활동 기록을 누르면 별도의 팝업 창으로 열려요.",
     "팝업 안에서 기록을 확인하고 닫기 버튼, 바깥 영역 클릭 또는 Esc 키로 닫을 수 있어요."]},
