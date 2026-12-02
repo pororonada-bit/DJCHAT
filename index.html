@@ -265,25 +265,27 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--accent)}
 .rec-item-pt{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rec-item-pm{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
 .rec-item-thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none;background:var(--chip);border:1px solid var(--line)}
-/* 급식 배너 (광고형) */
-.meal-banner{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 12px;padding:12px 14px;border:none;border-radius:14px;cursor:pointer;text-align:left;font:inherit;color:#fff;background:linear-gradient(135deg,#ff8a4c 0%,#ff5c8a 45%,#7c5cff 100%);box-shadow:0 6px 18px rgba(255,92,138,.28);position:relative;overflow:hidden}
-.meal-banner::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.22),transparent 40%,transparent 60%,rgba(255,255,255,.12));pointer-events:none}
-.meal-banner:hover{filter:brightness(1.05)}
-.meal-banner:active{transform:scale(.99)}
-.meal-banner .meal-ico{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:22px;flex:none}
-.meal-banner .meal-body{flex:1;min-width:0;position:relative}
-.meal-banner .meal-title{font-weight:800;font-size:15px;letter-spacing:-.02em}
-.meal-banner .meal-sub{font-size:12px;opacity:.92;margin-top:2px}
-.meal-banner .meal-go{font-size:13px;font-weight:700;opacity:.95;white-space:nowrap}
-.sched-banner{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 12px;padding:12px 14px;border:none;border-radius:14px;cursor:pointer;text-align:left;font:inherit;color:#fff;background:linear-gradient(135deg,#3b82f6 0%,#06b6d4 50%,#22c55e 100%);box-shadow:0 6px 18px rgba(59,130,246,.28);position:relative;overflow:hidden}
-.sched-banner::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.22),transparent 40%,transparent 60%,rgba(255,255,255,.12));pointer-events:none}
-.sched-banner:hover{filter:brightness(1.05)}
-.sched-banner:active{transform:scale(.99)}
-.sched-banner .meal-ico{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:22px;flex:none}
-.sched-banner .meal-body{flex:1;min-width:0;position:relative}
-.sched-banner .meal-title{font-weight:800;font-size:15px;letter-spacing:-.02em}
-.sched-banner .meal-sub{font-size:12px;opacity:.92;margin-top:2px}
-.sched-banner .meal-go{font-size:13px;font-weight:700;opacity:.95;white-space:nowrap}
+/* 급식·학사일정 배너 (좌우 배치) */
+.banner-row{display:flex;gap:10px;margin:0 0 12px;align-items:stretch}
+.banner-row .meal-banner,.banner-row .sched-banner{flex:1;min-width:0;margin:0;padding:11px 12px;gap:8px}
+.meal-banner,.sched-banner{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 12px;padding:12px 14px;border:none;border-radius:14px;cursor:pointer;text-align:left;font:inherit;color:#fff;position:relative;overflow:hidden}
+.meal-banner{background:linear-gradient(135deg,#ff8a4c 0%,#ff5c8a 45%,#7c5cff 100%);box-shadow:0 6px 18px rgba(255,92,138,.28)}
+.sched-banner{background:linear-gradient(135deg,#3b82f6 0%,#06b6d4 50%,#22c55e 100%);box-shadow:0 6px 18px rgba(59,130,246,.28)}
+.meal-banner::before,.sched-banner::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.22),transparent 40%,transparent 60%,rgba(255,255,255,.12));pointer-events:none}
+.meal-banner:hover,.sched-banner:hover{filter:brightness(1.05)}
+.meal-banner:active,.sched-banner:active{transform:scale(.99)}
+.meal-banner .meal-ico,.sched-banner .meal-ico{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:18px;flex:none}
+.meal-banner .meal-body,.sched-banner .meal-body{flex:1;min-width:0;position:relative}
+.meal-banner .meal-title,.sched-banner .meal-title{font-weight:800;font-size:13.5px;letter-spacing:-.02em;line-height:1.25}
+.meal-banner .meal-sub,.sched-banner .meal-sub{font-size:11px;opacity:.9;margin-top:2px;line-height:1.25}
+.meal-banner .meal-go,.sched-banner .meal-go{font-size:12px;font-weight:700;opacity:.95;white-space:nowrap;flex:none}
+@media (max-width:420px){
+  .banner-row{flex-direction:column;gap:8px}
+  .banner-row .meal-banner,.banner-row .sched-banner{padding:12px 14px}
+  .meal-banner .meal-title,.sched-banner .meal-title{font-size:15px}
+  .meal-banner .meal-sub,.sched-banner .meal-sub{font-size:12px}
+  .meal-banner .meal-ico,.sched-banner .meal-ico{width:38px;height:38px;font-size:20px}
+}
 /* 파일 첨부 카드 */
 .file-card{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none!important;max-width:min(320px,76vw);transition:background .15s}
 .file-card:hover{background:var(--chip)}
@@ -1449,8 +1451,9 @@ function isThisWeek(ts){
 function getTodayRecommendedPosts(){
   const rule=getRecRule();
   const matches=p=>(p.likeN||0)>=rule.likes&&(p.cmtN||0)>=rule.comments&&(p.views||0)>=rule.views;
-  const sortScore=(a,b)=>((b.likeN||0)*3+(b.cmtN||0)*2+(b.views||0))-((a.likeN||0)*3+(a.cmtN||0)*2+(a.views||0))||ms(b.created_at)-ms(a.created_at);
-  const weeklyHits=S.posts.filter(p=>isThisWeek(p.created_at)&&matches(p)).sort(sortScore);
+  // 조회수 높은 순 (같으면 최신순)
+  const sortByViews=(a,b)=>(b.views||0)-(a.views||0)||ms(b.created_at)-ms(a.created_at);
+  const weeklyHits=S.posts.filter(p=>isThisWeek(p.created_at)&&matches(p)).sort(sortByViews);
   return {posts:weeklyHits.slice(0,5),isFallback:false,rule};
 }
 function getPostPreviewMedia(p){
@@ -1488,19 +1491,32 @@ function drawTodayRec(){
   const box=$("#todayrec");if(!box)return;
   if(!S.postsLoaded||!S.posts.length){box.replaceChildren();return;}
   const {posts,rule}=getTodayRecommendedPosts();
-  const ul=posts.length?h("ul",{class:"rec-list"},...posts.map(p=>{
+  const expanded=!!S.recExpanded;
+  const visible=posts.length?(expanded?posts:posts.slice(0,1)):[];
+  const makeItem=p=>{
     const {firstImg}=getPostPreviewMedia(p);
     return h("li",{},h("button",{class:"rec-item",onclick:()=>go("board",{name:"post",id:p.id})},
       h("span",{class:"rec-item-main"},
         h("span",{class:"rec-item-pt"},p.title),
         h("span",{class:"rec-item-pm"},nameSpan(p.author),h("span",{},"추천 "+(p.likeN||0)),h("span",{},"댓글 "+(p.cmtN||0)),h("span",{},"조회 "+(p.views||0)))),
       firstImg?h("img",{class:"rec-item-thumb",src:firstImg,alt:"미리보기",loading:"lazy",decoding:"async"}):null));
-  })):h("p",{class:"hint",style:"margin:0"},"이번 주(월요일 시작) 기준을 충족한 추천 글이 아직 없어요. 매주 월요일에 초기화돼요.");
+  };
+  let body;
+  if(!posts.length){
+    body=h("p",{class:"hint",style:"margin:0"},"이번 주(월요일 시작) 기준을 충족한 추천 글이 아직 없어요. 매주 월요일에 초기화돼요.");
+  }else{
+    const kids=[h("ul",{class:"rec-list"},...visible.map(makeItem))];
+    if(posts.length>1){
+      kids.push(h("button",{class:"link",type:"button",style:"margin-top:8px;font-size:13px",onclick:()=>{S.recExpanded=!S.recExpanded;drawTodayRec();}},
+        expanded?"접기 ▲":"더보기 ("+(posts.length-1)+"개) ▼"));
+    }
+    body=h("div",{},...kids);
+  }
   box.replaceChildren(h("section",{class:"rec-box","aria-label":"주간 추천글"},
     h("div",{class:"rec-head"},
       h("span",{class:"rec-title"},"🔥 주간 추천글"),
-      h("span",{class:"rec-cond"},"기준: 추천 "+rule.likes+" · 댓글 "+rule.comments+" · 조회 "+rule.views+" (매주 월요일 초기화)")),
-    ul));
+      h("span",{class:"rec-cond"},"조회수 1위 · 기준 추천 "+rule.likes+" · 댓글 "+rule.comments+" · 조회 "+rule.views)),
+    body));
   fillNames();
 }
 function viewBoard(main){
@@ -1518,25 +1534,25 @@ function viewBoard(main){
   }},
     h("span",{class:"meal-ico"},"🍱"),
     h("span",{class:"meal-body"},
-      h("div",{class:"meal-title"},"다정고 오늘의 급식 보기"),
-      h("div",{class:"meal-sub"},"중식 · 석식 식단표 · 알레르기 정보"),
+      h("div",{class:"meal-title"},"오늘의 급식"),
+      h("div",{class:"meal-sub"},"중식 · 석식 · 알레르기"),
     ),
-    h("span",{class:"meal-go"},"바로가기 ›")
+    h("span",{class:"meal-go"},"›")
   );
   const schedBanner=h("button",{class:"sched-banner",type:"button","aria-label":"다정고 학사일정 보기",onclick:()=>{
     window.open("https://school.weingchicken.com/schools/4073","_blank","noopener,noreferrer");
   }},
     h("span",{class:"meal-ico"},"📅"),
     h("span",{class:"meal-body"},
-      h("div",{class:"meal-title"},"다정고 학사일정 보기"),
-      h("div",{class:"meal-sub"},"시험 · 방학 · 행사 · 주간 일정"),
+      h("div",{class:"meal-title"},"학사일정"),
+      h("div",{class:"meal-sub"},"시험 · 방학 · 행사"),
     ),
-    h("span",{class:"meal-go"},"바로가기 ›")
+    h("span",{class:"meal-go"},"›")
   );
+  const bannerRow=h("div",{class:"banner-row"},mealBanner,schedBanner);
   main.append(h("div",{class:"head"},h("h1",{text:"게시판"}),h("button",{class:"btn primary",onclick:()=>go("board",{name:"write"})},"글쓰기")),
     h("div",{id:"todayrec"}),
-    mealBanner,
-    schedBanner,
+    bannerRow,
     h("button",{class:"panel",style:"display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;margin:0 0 10px;padding:10px 14px;font:inherit;color:inherit",onclick:()=>showNews(true),"aria-label":"업데이트 내역 보기"},
       h("span",{class:"pin-tag",style:"margin:0"},"업데이트"),
       h("span",{style:"flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},NEWS[0].date+" · "+NEWS[0].title),
