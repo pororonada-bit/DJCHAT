@@ -3076,10 +3076,15 @@ function viewSettings(main){
         S.me.admin_name=n||null;S.adminNames[S.uid]=n||null;
         toast(n?"관리자 닉네임을 바꿨어요":"관리자 닉네임을 비웠어요 (공개 닉네임으로 보여요)");
       }catch(e){
-        const msg=(e&&(e.message||e.error_description||e.code))||"";
-        if(/admin_name|column .* does not exist|schema cache|Could not find/i.test(msg) || /row-level security|permission|42501/i.test(msg)){
-          toast("관리자 닉네임 기능을 쓰려면 Supabase에서 profiles 테이블에 admin_name 컬럼을 추가하고, UPDATE 정책을 확인해 주세요. (아래 SQL 참고)");
-        }else handleErr(e);
+        const msg=String((e&&(e.message||e.error_description||e.code||e.details))||e||"");
+        console.warn("admin_name update:",e);
+        if(/admin_name|column .* does not exist|schema cache|Could not find|PGRST204/i.test(msg)){
+          toast("DB에 admin_name 컬럼이 없어요. Supabase SQL Editor에서 안내 SQL을 실행해 주세요.");
+        }else if(/row-level security|permission|42501|not allowed|policy/i.test(msg)){
+          toast("권한이 막혀 있어요. Supabase에서 profiles UPDATE 정책을 확인해 주세요. (안내 SQL 참고)");
+        }else{
+          toast("저장 실패: "+msg.slice(0,120));
+        }
       }
       aNickBtn.disabled=false;
     });
@@ -3165,6 +3170,7 @@ function updateFriends(){
   const invRooms=Object.values(S.rooms||{}).filter(rm=>rm&&!rm.is_dm&&!rm.is_public);
   fl.replaceChildren(...S.friends.map(fid=>h("li",{},
     avEl(fid,true),h("span",{class:"fn"},nameSpan(fid,true)),
+    h("button",{class:"btn",onclick:()=>openDM(fid)},"1:1 채팅"),
     invRooms.length?h("button",{class:"btn",onclick:async()=>{
       const target=invRooms[0];
       if(!target){toast("초대할 비공개 채팅방이 없어요");return;}
@@ -3179,7 +3185,6 @@ function updateFriends(){
         await inviteFriendToRoom(target.id,fid);
       }
     }},"방 초대"):null,
-    h("button",{class:"btn",onclick:()=>openDM(fid)},"1:1 채팅"),
     twoStep(h("button",{class:"link"},"삭제"),"삭제","한 번 더",async()=>{
       try{must(await sb.from("friends").delete().eq("user_id",S.uid).eq("friend_id",fid));loadFriends();}catch(e){handleErr(e);}}))));
   fillNames();
