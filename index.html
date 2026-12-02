@@ -275,6 +275,15 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--accent)}
 .meal-banner .meal-title{font-weight:800;font-size:15px;letter-spacing:-.02em}
 .meal-banner .meal-sub{font-size:12px;opacity:.92;margin-top:2px}
 .meal-banner .meal-go{font-size:13px;font-weight:700;opacity:.95;white-space:nowrap}
+.sched-banner{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 12px;padding:12px 14px;border:none;border-radius:14px;cursor:pointer;text-align:left;font:inherit;color:#fff;background:linear-gradient(135deg,#3b82f6 0%,#06b6d4 50%,#22c55e 100%);box-shadow:0 6px 18px rgba(59,130,246,.28);position:relative;overflow:hidden}
+.sched-banner::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.22),transparent 40%,transparent 60%,rgba(255,255,255,.12));pointer-events:none}
+.sched-banner:hover{filter:brightness(1.05)}
+.sched-banner:active{transform:scale(.99)}
+.sched-banner .meal-ico{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:22px;flex:none}
+.sched-banner .meal-body{flex:1;min-width:0;position:relative}
+.sched-banner .meal-title{font-weight:800;font-size:15px;letter-spacing:-.02em}
+.sched-banner .meal-sub{font-size:12px;opacity:.92;margin-top:2px}
+.sched-banner .meal-go{font-size:13px;font-weight:700;opacity:.95;white-space:nowrap}
 /* 파일 첨부 카드 */
 .file-card{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none!important;max-width:min(320px,76vw);transition:background .15s}
 .file-card:hover{background:var(--chip)}
@@ -1514,9 +1523,20 @@ function viewBoard(main){
     ),
     h("span",{class:"meal-go"},"바로가기 ›")
   );
+  const schedBanner=h("button",{class:"sched-banner",type:"button","aria-label":"다정고 학사일정 보기",onclick:()=>{
+    window.open("https://school.weingchicken.com/schools/4073","_blank","noopener,noreferrer");
+  }},
+    h("span",{class:"meal-ico"},"📅"),
+    h("span",{class:"meal-body"},
+      h("div",{class:"meal-title"},"다정고 학사일정 보기"),
+      h("div",{class:"meal-sub"},"시험 · 방학 · 행사 · 주간 일정"),
+    ),
+    h("span",{class:"meal-go"},"바로가기 ›")
+  );
   main.append(h("div",{class:"head"},h("h1",{text:"게시판"}),h("button",{class:"btn primary",onclick:()=>go("board",{name:"write"})},"글쓰기")),
     h("div",{id:"todayrec"}),
     mealBanner,
+    schedBanner,
     h("button",{class:"panel",style:"display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;margin:0 0 10px;padding:10px 14px;font:inherit;color:inherit",onclick:()=>showNews(true),"aria-label":"업데이트 내역 보기"},
       h("span",{class:"pin-tag",style:"margin:0"},"업데이트"),
       h("span",{style:"flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},NEWS[0].date+" · "+NEWS[0].title),
