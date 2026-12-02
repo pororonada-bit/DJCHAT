@@ -1854,16 +1854,47 @@ async function deletePrivateRoom(code){
 }
 async function loadInvites(){
   try{
-    const rows=must(await sb.rpc("list_room_invites"));
-    const prevIds=new Set((S.invites||[]).map(x=>x.id));
-    S.invites=Array.isArray(rows)?rows:[];
-    S.invLoaded=true;
-    if(!S.roomsFirst){
-      const fresh=S.invites.find(x=>!prevIds.has(x.id)&&x.inviter_id!==S.uid);
-      if(fresh){beep();toast((fresh.inviter_name||"친구")+"님이 '"+(fresh.room_name||"채팅방")+"'에 초대했어요");sysNotify("다정챗 초대",(fresh.inviter_name||"친구")+"님이 "+(fresh.room_name||"채팅방")+"에 초대했어요");}
+    let rows=null;
+    try{
+      rows=must(await sb.rpc("list_room_invites"));
+    }catch(e1){
+      // RPC가 없거나 실패하면 room_invites 테이블을 직접 조회해요
+      try{
+        let res=await sb.from("room_invites").select("*").or("invitee_id.eq."+S.uid+",invitee.eq."+S.uid).limit(50);
+        if(res.error)res=await sb.from("room_invites").select("*").eq("invitee_id",S.uid).limit(50);
+        if(res.error)throw res.error;
+        rows=(res.data||[]).filter(r=>{
+          const st=String(r.status||r.state||"").toLowerCase();
+          return !st||st==="pending"||st==="open"||st==="waiting";
+        });
+      }catch(e2){
+        if(!S.invErrShown){S.invErrShown=true;console.warn("list invites",e1,e2);}
+        throw e1;
+      }
     }
+    const prevIds=new Set((S.invites||[]).map(x=>x.id));
+    // 필드 이름 차이를 맞춰 줘요
+    S.invites=(Array.isArray(rows)?rows:[]).map(r=>({
+      ...r,
+      id:r.id,
+      room_name:r.room_name||r.roomName||r.name||"채팅방",
+      inviter_id:r.inviter_id||r.inviter||r.from_user||r.user_id,
+      inviter_name:r.inviter_name||r.inviterName||S.names[r.inviter_id||r.inviter]||"친구"
+    }));
+    S.invLoaded=true;
+    const fresh=S.invites.find(x=>!prevIds.has(x.id)&&(x.inviter_id!==S.uid));
+    if(fresh&&prevIds.size>=0&&S.started){
+      // 이전에 불러온 적이 있을 때만 알림 (첫 로딩 직후 폭탄 방지: prevIds가 비어 있어도 앱이 이미 켜진 뒤면 알려요)
+      if(S.invHadLoad){
+        beep();
+        toast((fresh.inviter_name||"친구")+"님이 '"+(fresh.room_name||"채팅방")+"'에 초대했어요");
+        sysNotify("다정챗 초대",(fresh.inviter_name||"친구")+"님이 "+(fresh.room_name||"채팅방")+"에 초대했어요");
+      }
+    }
+    S.invHadLoad=true;
     updateInviteList();updateBadges();
   }catch(e){
+    console.warn("loadInvites",e);
     S.invites=[];S.invLoaded=true;
     updateInviteList();updateBadges();
   }
@@ -1873,7 +1904,20 @@ async function inviteFriendToRoom(roomId,friendId){
     must(await sb.rpc("invite_to_room",{p_room:roomId,p_invitee:friendId}));
     toast((S.names[friendId]||"친구")+"님에게 초대장을 보냈어요. 상대방이 수락하면 입장해요.");
     return true;
-  }catch(e){handleErr(e);return false;}
+  }catch(e){
+    const msg=String((e&&(e.message||e.error_description||e.code))||e||"");
+    console.warn("invite_to_room:",e);
+    if(/room_invites|invite_to_room|function .* does not exist|schema cache/i.test(msg)){
+      toast("방 초대 기능 설정이 필요해요. Supabase에서 초대 관련 SQL을 실행했는지 확인해 주세요.");
+    }else if(/NOT_MEMBER|not a member/i.test(msg)){
+      toast("이 방에 있는 사람만 초대할 수 있어요.");
+    }else if(/ALREADY|already/i.test(msg)){
+      toast("이미 초대했거나 방에 있는 친구예요.");
+    }else if(/NOT_PRIVATE|public/i.test(msg)){
+      toast("비공개 채팅방에만 초대할 수 있어요.");
+    }else handleErr(e);
+    return false;
+  }
 }
 async function respondInvite(inviteId,accept){
   try{
@@ -1890,12 +1934,14 @@ function updateInviteList(){
   if(!S.invLoaded){box.replaceChildren();return;}
   if(!S.invites.length){box.replaceChildren();return;}
   const ul=h("ul",{class:"inv-list"},...S.invites.map(inv=>{
+    const title=inv.room_name||inv.name||"채팅방";
+    const who=inv.inviter_name||S.names[inv.inviter_id]||"친구";
     const acc=h("button",{class:"btn primary",onclick:()=>respondInvite(inv.id,true)},"수락");
     const rej=h("button",{class:"btn",onclick:()=>respondInvite(inv.id,false)},"거절");
     return h("li",{},
       h("div",{class:"inv-meta"},
-        h("span",{class:"inv-title"},inv.room_name||"채팅방"),
-        h("span",{class:"inv-sub"},(inv.inviter_name||"친구")+"님이 초대했어요 · 수락해야 입장해요")),
+        h("span",{class:"inv-title"},title),
+        h("span",{class:"inv-sub"},who+"님이 초대했어요 · 수락해야 입장해요")),
       h("div",{class:"row"},acc,rej));
   }));
   box.replaceChildren(h("div",{class:"panel"},h("h2",{},"받은 방 초대 ("+S.invites.length+")"),ul));
@@ -3060,7 +3106,13 @@ function viewSettings(main){
       must(await sb.from("profiles").update({name:n}).eq("id",S.uid));
       S.me.name=n;S.names[S.uid]=n;
       toast(S.isAdmin?"공개 활동 닉네임을 바꿨어요":"닉네임을 바꿨어요");
-    }catch(e){handleErr(e);}
+    }catch(e){
+      const msg=String((e&&(e.message||e.error_description||e.code))||e||"");
+      console.warn("name update:",e);
+      if(/row-level security|permission|42501|not allowed|policy/i.test(msg)){
+        toast("닉네임 저장 권한이 없어요. Supabase profiles UPDATE 정책을 확인해 주세요.");
+      }else handleErr(e);
+    }
     nickBtn.disabled=false;
   });
   // 관리자 전용 닉네임 (관리자 화면에서만 보임, 권한과 무관)
@@ -3166,25 +3218,34 @@ function updateFriends(){
   const fl=$("#flist");if(!fl){fillNames();return;}
   $("#fcount").textContent="친구 "+S.friends.length;
   if(!S.friends.length){fl.replaceChildren(h("li",{class:"empty"},"아직 친구가 없어요. 친구 코드를 받아 추가해 보세요."));fillNames();return;}
-  // 비공개 채팅방만 초대 대상으로 보여요 (공개방은 코드/목록으로 직접 입장 가능)
-  const invRooms=Object.values(S.rooms||{}).filter(rm=>rm&&!rm.is_dm&&!rm.is_public);
+  // 비공개 채팅방만 초대 대상 (공개방·1:1 제외). is_public이 true인 경우만 공개로 봄
+  const invMap={};
+  for(const rm of Object.values(S.rooms||{})){
+    if(rm&&rm.id&&!rm.is_dm&&rm.is_public!==true)invMap[rm.id]=rm;
+  }
+  for(const rm of Object.values(S.privRooms||{})){
+    if(rm&&rm.id&&!rm.is_dm&&rm.is_public!==true)invMap[rm.id]={...(invMap[rm.id]||{}),...rm};
+  }
+  const invRooms=Object.values(invMap);
   fl.replaceChildren(...S.friends.map(fid=>h("li",{},
     avEl(fid,true),h("span",{class:"fn"},nameSpan(fid,true)),
     h("button",{class:"btn",onclick:()=>openDM(fid)},"1:1 채팅"),
-    invRooms.length?h("button",{class:"btn",onclick:async()=>{
-      const target=invRooms[0];
-      if(!target){toast("초대할 비공개 채팅방이 없어요");return;}
-      if(invRooms.length>1){
-        const listText=invRooms.map((rm,idx)=>(idx+1)+". "+(rm.name||rm.id)).join("\n");
-        const pick=prompt((S.names[fid]||"친구")+"님을 초대할 비공개 방 번호를 입력해 주세요:\n"+listText,"1");
-        if(pick===null)return;
-        const idx=parseInt(pick,10)-1;
-        if(idx>=0&&idx<invRooms.length)await inviteFriendToRoom(invRooms[idx].id,fid);
-        else toast("올바른 번호를 입력해 주세요.");
-      }else{
-        await inviteFriendToRoom(target.id,fid);
+    h("button",{class:"btn",onclick:async()=>{
+      if(!invRooms.length){
+        toast("초대할 비공개 채팅방이 없어요. 채팅 탭에서 비공개 방을 먼저 만들어 주세요.");
+        return;
       }
-    }},"방 초대"):null,
+      if(invRooms.length===1){
+        await inviteFriendToRoom(invRooms[0].id,fid);
+        return;
+      }
+      const listText=invRooms.map((rm,idx)=>(idx+1)+". "+(rm.name||rm.id)).join("\n");
+      const pick=prompt((S.names[fid]||"친구")+"님을 초대할 비공개 방 번호를 입력해 주세요:\n"+listText,"1");
+      if(pick===null)return;
+      const idx=parseInt(pick,10)-1;
+      if(idx>=0&&idx<invRooms.length)await inviteFriendToRoom(invRooms[idx].id,fid);
+      else toast("올바른 번호를 입력해 주세요.");
+    }},"방 초대"),
     twoStep(h("button",{class:"link"},"삭제"),"삭제","한 번 더",async()=>{
       try{must(await sb.from("friends").delete().eq("user_id",S.uid).eq("friend_id",fid));loadFriends();}catch(e){handleErr(e);}}))));
   fillNames();
@@ -3195,10 +3256,14 @@ async function startApp(){
   S.posts=[];S.postsLoaded=false;S.seenPosts=null;S.rooms={};S.dmOther={};S.roomsLoaded=false;S.roomsFirst=true;
   S.friends=[];S.incoming=[];S.seenIncoming=null;
   S.mutes=new Set();
+  S.invites=[];S.invLoaded=false;S.invHadLoad=false;
   go("board");
-  loadPosts();loadRooms();loadFriends();loadMutes();
+  loadPosts();loadRooms();loadFriends();loadMutes();loadInvites();
   siteNoticeFirst=true;loadSiteNotice();
   subscribeGlobal();
+  // 초대는 실시간이 막혀 있어도 보이도록 주기적으로 다시 불러와요
+  if(S.invPoll)clearInterval(S.invPoll);
+  S.invPoll=setInterval(()=>{if(S.started&&!document.hidden)loadInvites();},12000);
 }
 function subscribeGlobal(){
   if(S.gch)sb.removeChannel(S.gch);
