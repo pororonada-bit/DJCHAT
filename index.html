@@ -309,10 +309,20 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--accent)}
 .c-text{white-space:pre-wrap;word-break:break-word}
 
 /* 채팅 */
-.rooms{list-style:none;margin:16px 0 0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rooms{list-style:none;margin:12px 0 0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .rooms li+li{border-top:1px solid var(--line)}
-.room-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;border:0;background:none;padding:12px 16px}
+.room-item{display:flex;align-items:stretch;gap:0}
+.room-row{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;border:0;background:none;padding:12px 16px}
 .room-row:hover{background:var(--chip)}
+.room-del{border:0;border-left:1px solid var(--line);background:none;color:var(--warn);padding:0 14px;font-size:13.5px;font-weight:600;white-space:nowrap}
+.room-del:hover{background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.priv-tag{display:inline-block;font-size:11px;font-weight:700;color:var(--accent);background:var(--chip);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+.inv-list{list-style:none;margin:0;padding:0}
+.inv-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.inv-list li:last-child{border-bottom:0}
+.inv-meta{flex:1;min-width:160px;display:flex;flex-direction:column;gap:2px}
+.inv-title{font-weight:600}
+.inv-sub{font-size:12.5px;color:var(--muted)}
 .rn{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rt{font-size:12px;color:var(--muted);text-align:right}
 .rp{font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -539,7 +549,7 @@ const debounce=(fn,ms=200)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout((
 
 const S={uid:null,me:null,tab:"board",view:{name:"list"},
   posts:[],postsLoaded:false,seenPosts:null,
-  rooms:{},dmOther:{},roomsLoaded:false,roomsFirst:true,lr:{},
+  rooms:{},privRooms:{},dmOther:{},roomsLoaded:false,roomsFirst:true,invites:[],invLoaded:false,lr:{},
   friends:[],incoming:[],seenIncoming:null,names:{},
   cur:{channels:[]},gch:null,sound:true,started:false};
 try{S.sound=localStorage.getItem("sound")!=="off"}catch(e){}
@@ -586,6 +596,7 @@ function handleErr(e){
   else if(m==="FILE_TOO_BIG")toast("파일이 너무 커요. 20MB 이하만 보낼 수 있어요.");
   else if(/mime type/i.test(m))toast("이 파일 형식은 저장소 설정 때문에 올릴 수 없어요. 안내받은 SQL을 실행해 주세요.");
   else if(/admin_set_rec_rule|rec_rule/i.test(m))toast("주간 추천글 설정이 필요해요. SQL을 실행했는지 확인해 주세요.");
+  else if(/room_invites|invite_to_room|respond_room_invite|list_room_invites|list_private_rooms|delete_private_room/i.test(m))toast("비공개 채팅방·초대 기능 설정이 필요해요. 안내받은 SQL을 실행해 주세요.");
   else if(/ANON_PROFILE/.test(m))toast("가입한 계정만 프로필을 꾸밀 수 있어요.");
   else if(/BAD_AVATAR/.test(m))toast("사진을 저장하지 못했어요. 다시 올려 주세요.");
   else if(/avatar_url|profiles_bio|column .*bio|admin_clear_profile/i.test(m))toast("프로필 설정이 필요해요. add-profiles.sql을 실행해 주세요.");
@@ -1146,7 +1157,7 @@ function updateBadges(){
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.view.name==="room"){markRead(S.view.code);updateBadges();updateRoomList();}});
 // 앱을 다시 열거나 인터넷이 다시 연결되면 목록을 새로 받아오기 (홈 화면 앱은 백그라운드에서 연결이 끊기기 쉬워요)
-const resync=debounce(()=>{if(!S.started)return;loadRooms();loadPosts();loadFriends();loadMutes();loadSiteNotice();},400);
+const resync=debounce(()=>{if(!S.started)return;loadRooms();loadInvites();loadPosts();loadFriends();loadMutes();loadSiteNotice();},400);
 
 /* 새로고침: 지금 보고 있는 화면과 목록을 다시 받아오고 실시간 연결도 새로 맺어요 */
 let refreshing=false;
@@ -1155,7 +1166,7 @@ async function refreshAll(){
   refreshing=true;const rb=$("#refresh");rb.classList.add("spin");
   try{
     subscribeGlobal();
-    await Promise.all([loadRooms(),loadPosts(),loadFriends(),loadMutes()]);
+    await Promise.all([loadRooms(),loadInvites(),loadPosts(),loadFriends(),loadMutes()]);
     if(S.view.name!=="write")go(S.tab,S.view);
     toast("새로고침했어요");
   }catch(e){handleErr(e);}
@@ -1791,6 +1802,97 @@ function viewPost(main,id){
 }
 
 /* ---------- 채팅 ---------- */
+async function loadPrivateRooms(){
+  try{
+    const rows=must(await sb.rpc("list_private_rooms"));
+    const map={};
+    for(const r of (rows||[])){
+      if(r&&r.id){
+        map[r.id]={...r,is_public:false,is_private:true};
+        if(!S.rooms[r.id])S.rooms[r.id]=map[r.id];
+      }
+    }
+    S.privRooms=map;
+    updatePrivateRoomList();
+  }catch(e){
+    // RPC가 아직 없더라도 내가 만든/참여한 비공개방은 rooms에서 추려 보여줘요
+    const fallback={};
+    for(const [id,r] of Object.entries(S.rooms||{})){
+      if(r&&!r.is_dm&&!r.is_public){fallback[id]={...r,is_private:true};}
+    }
+    S.privRooms=fallback;
+    updatePrivateRoomList();
+  }
+}
+async function deletePrivateRoom(code){
+  const r=S.privRooms[code]||S.rooms[code];
+  const isOwner=r&&r.owner===S.uid;
+  try{
+    if(isOwner||S.admin){
+      try{must(await sb.rpc("delete_private_room",{p_room:code}));}
+      catch(e){
+        if(S.admin)must(await sb.rpc("admin_delete_room",{p_room:code}));
+        else must(await sb.rpc("room_delete",{p_room:code}));
+      }
+      toast("비공개 채팅방을 삭제했어요");
+    }else{
+      must(await sb.from("room_members").delete().eq("room_id",code).eq("user_id",S.uid));
+      toast("비공개 채팅방 목록에서 나갔어요");
+    }
+    delete S.privRooms[code];
+    delete S.rooms[code];
+    if(S.tab==="chat"&&S.view.name==="room"&&S.view.code===code)go("chat");
+    await Promise.all([loadRooms(),loadPrivateRooms()]);
+  }catch(e){handleErr(e);}
+}
+async function loadInvites(){
+  try{
+    const rows=must(await sb.rpc("list_room_invites"));
+    const prevIds=new Set((S.invites||[]).map(x=>x.id));
+    S.invites=Array.isArray(rows)?rows:[];
+    S.invLoaded=true;
+    if(!S.roomsFirst){
+      const fresh=S.invites.find(x=>!prevIds.has(x.id)&&x.inviter_id!==S.uid);
+      if(fresh){beep();toast((fresh.inviter_name||"친구")+"님이 '"+(fresh.room_name||"채팅방")+"'에 초대했어요");sysNotify("다정챗 초대",(fresh.inviter_name||"친구")+"님이 "+(fresh.room_name||"채팅방")+"에 초대했어요");}
+    }
+    updateInviteList();updateBadges();
+  }catch(e){
+    S.invites=[];S.invLoaded=true;
+    updateInviteList();updateBadges();
+  }
+}
+async function inviteFriendToRoom(roomId,friendId){
+  try{
+    must(await sb.rpc("invite_to_room",{p_room:roomId,p_invitee:friendId}));
+    toast((S.names[friendId]||"친구")+"님에게 초대장을 보냈어요. 상대방이 수락하면 입장해요.");
+    return true;
+  }catch(e){handleErr(e);return false;}
+}
+async function respondInvite(inviteId,accept){
+  try{
+    const res=await sb.rpc("respond_room_invite",{p_invite:inviteId,p_accept:!!accept});
+    const roomId=res.data;
+    if(res.error)throw res.error;
+    toast(accept?"초대를 수락해 채팅방에 입장했어요!":"초대를 거절했어요.");
+    await Promise.all([loadInvites(),loadRooms(),loadPrivateRooms()]);
+    if(accept&&roomId)go("chat",{name:"room",code:roomId});
+  }catch(e){handleErr(e);}
+}
+function updateInviteList(){
+  const box=$("#invbox");if(!box)return;
+  if(!S.invLoaded){box.replaceChildren();return;}
+  if(!S.invites.length){box.replaceChildren();return;}
+  const ul=h("ul",{class:"inv-list"},...S.invites.map(inv=>{
+    const acc=h("button",{class:"btn primary",onclick:()=>respondInvite(inv.id,true)},"수락");
+    const rej=h("button",{class:"btn",onclick:()=>respondInvite(inv.id,false)},"거절");
+    return h("li",{},
+      h("div",{class:"inv-meta"},
+        h("span",{class:"inv-title"},inv.room_name||"채팅방"),
+        h("span",{class:"inv-sub"},(inv.inviter_name||"친구")+"님이 초대했어요 · 수락해야 입장해요")),
+      h("div",{class:"row"},acc,rej));
+  }));
+  box.replaceChildren(h("div",{class:"panel"},h("h2",{},"받은 방 초대 ("+S.invites.length+")"),ul));
+}
 async function loadRooms(){
   try{
     const mine=must(await sb.from("room_members").select("room_id").eq("user_id",S.uid)).map(r=>r.room_id);
@@ -1823,7 +1925,7 @@ async function loadRooms(){
       if(S.tab==="chat"&&S.view.name==="room"&&S.rooms[S.view.code]&&!next[S.view.code]){toast("이 방에서 나가게 됐어요");setTimeout(()=>go("chat"),0);}
     }
     S.rooms=next;S.roomsFirst=false;S.roomsLoaded=true;
-    updateRoomList();updateRoomHead();updateBadges();loadPublic();
+    updateRoomList();updateRoomHead();updateBadges();loadPublic();loadPrivateRooms();
   }catch(e){console.warn(e);if(!S.roomErrShown){S.roomErrShown=true;toast("채팅방 목록을 불러오지 못했어요. 잠시 후 다시 열어 주세요.");}}
 }
 async function loadPublic(){
@@ -2027,16 +2129,53 @@ function viewChatList(main){
   name.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)doMake();});
 
   main.append(h("div",{class:"head"},h("h1",{text:"채팅"})),
+    h("div",{id:"invbox"}),
     h("div",{class:"panel"},h("h2",{},"코드로 입장"),h("div",{class:"row"},codeIn,join)),
     h("div",{class:"panel"},h("h2",{},"새 채팅방"),h("div",{class:"row"},name,mk),
-      h("label",{class:"check"},pubChk,"공개방으로 만들기 (코드 없이 누구나 목록에서 입장)")),
+      h("label",{class:"check"},pubChk,"공개방으로 만들기 (미체크 시 비공개 채팅방)")),
     h("div",{class:"panel"},h("h2",{},"공개방"),h("ul",{class:"publist",id:"publist"},h("li",{class:"empty",style:"padding:12px 0"},"불러오는 중…"))),
+    h("h2",{style:"margin:18px 0 0"},"비공개 채팅방 목록"),
+    h("ul",{class:"rooms",id:"privroomlist"}),
     h("h2",{style:"margin:18px 0 0"},"내 채팅방"),
     h("ul",{class:"rooms",id:"roomlist"}));
-  updateRoomList();loadPublic();
+  updateInviteList();updatePrivateRoomList();updateRoomList();loadPublic();loadInvites();loadPrivateRooms();
 }
-function roomNameNode(c){const r=S.rooms[c];if(r&&r.is_dm)return nameSpan(S.dmOther[c]);return document.createTextNode((r&&r.name)||"채팅방");}
+function roomNameNode(c){const r=S.rooms[c]||S.privRooms[c];if(r&&r.is_dm)return nameSpan(S.dmOther[c]);return document.createTextNode((r&&r.name)||"채팅방");}
+function updatePrivateRoomList(){
+  const ul=$("#privroomlist");if(!ul)return;ul.replaceChildren();
+  if(!S.roomsLoaded){ul.append(h("li",{class:"empty"},"불러오는 중…"));return;}
+  const privMap={};
+  for(const [c,r] of Object.entries(S.rooms||{})){
+    if(r&&!r.is_dm&&!r.is_public)privMap[c]={...r,is_private:true};
+  }
+  for(const [c,r] of Object.entries(S.privRooms||{})){
+    if(r&&!r.is_dm&&!r.is_public)privMap[c]={...(S.rooms[c]||{}),...r,is_private:true};
+  }
+  const codes=Object.keys(privMap);
+  if(!codes.length){ul.append(h("li",{class:"empty"},"아직 비공개 채팅방이 없어요. 새 채팅방에서 비공개로 만들어 보세요."));return;}
+  const key=c=>ms(privMap[c].last_at||privMap[c].created_at);
+  codes.sort((a,b)=>key(b)-key(a));
+  for(const c of codes){
+    const r=privMap[c];
+    const isOwner=r.owner===S.uid;
+    const delBtn=twoStep(
+      h("button",{class:"room-del",type:"button",title:isOwner?"비공개 채팅방 삭제":"목록에서 나가기"},isOwner?"삭제하기":"나가기"),
+      isOwner?"삭제하기":"나가기",
+      "한 번 더",
+      async()=>{await deletePrivateRoom(c);}
+    );
+    ul.append(h("li",{class:"room-item"},
+      h("button",{class:"room-row",onclick:()=>go("chat",{name:"room",code:c})},
+        h("span",{class:"rn"},roomNameNode(c),h("span",{class:"priv-tag"},"비공개"),isMuted(c)?h("span",{class:"rmute","aria-label":"알림 꺼짐"},"🔕"):null),
+        h("span",{class:"rt"},r.last_at?fmt(r.last_at):""),
+        h("span",{class:"rp"},r.last_text||"아직 메시지가 없어요"),
+        isUnread(c)?h("span",{class:"rdot","aria-label":"새 메시지"}):h("span")),
+      delBtn));
+  }
+  fillNames();
+}
 function updateRoomList(){
+  updatePrivateRoomList();
   const ul=$("#roomlist");if(!ul)return;ul.replaceChildren();
   if(!S.roomsLoaded){ul.append(h("li",{class:"empty"},"불러오는 중…"));return;}
   const codes=Object.keys(S.rooms);
@@ -2304,6 +2443,25 @@ async function drawMembers(){
       h("h3",{},"방 없애기"),del));
   }else{
     parts.push(h("p",{class:"hint"},"👑 표시가 방장이에요. 방장은 공지를 쓰고, 이 방의 메시지를 지우고, 사람을 내보낼 수 있어요."));
+  }
+  // 친구 초대 (상대방이 초대를 수락해야 입장)
+  if(!r.is_dm){
+    const invFriends=(S.friends||[]).filter(fid=>!(S.cur.members||[]).includes(fid));
+    const invUl=h("ul",{class:"mlist"});
+    if(!invFriends.length){
+      invUl.append(h("li",{class:"hint"},"초대할 수 있는 친구가 없거나 이미 모두 방에 함께 있어요."));
+    }else{
+      for(const fid of invFriends){
+        const invBtn=h("button",{class:"btn primary"},"초대 보내기");
+        invBtn.addEventListener("click",async()=>{
+          invBtn.disabled=true;
+          const ok=await inviteFriendToRoom(c,fid);
+          if(ok){invBtn.textContent="초대됨";}else{invBtn.disabled=false;}
+        });
+        invUl.append(h("li",{},avEl(fid,true,"sm"),h("span",{class:"fn"},nameSpan(fid,true)),invBtn));
+      }
+    }
+    parts.push(h("h3",{},"친구 초대 (상대방 허락 후 입장)"),invUl);
   }
   box.replaceChildren(...parts);
 }
@@ -2947,8 +3105,23 @@ function updateFriends(){
   const fl=$("#flist");if(!fl){fillNames();return;}
   $("#fcount").textContent="친구 "+S.friends.length;
   if(!S.friends.length){fl.replaceChildren(h("li",{class:"empty"},"아직 친구가 없어요. 친구 코드를 받아 추가해 보세요."));fillNames();return;}
+  const invRooms=Object.values(S.rooms||{}).filter(rm=>rm&&!rm.is_dm);
   fl.replaceChildren(...S.friends.map(fid=>h("li",{},
     avEl(fid,true),h("span",{class:"fn"},nameSpan(fid,true)),
+    invRooms.length?h("button",{class:"btn",onclick:async()=>{
+      const target=invRooms[0];
+      if(!target){toast("초대할 채팅방이 없어요");return;}
+      if(invRooms.length>1){
+        const listText=invRooms.map((rm,idx)=>(idx+1)+". "+(rm.name||rm.id)).join("\n");
+        const pick=prompt((S.names[fid]||"친구")+"님을 초대할 방 번호를 입력해 주세요:\n"+listText,"1");
+        if(pick===null)return;
+        const idx=parseInt(pick,10)-1;
+        if(idx>=0&&idx<invRooms.length)await inviteFriendToRoom(invRooms[idx].id,fid);
+        else toast("올바른 번호를 입력해 주세요.");
+      }else{
+        await inviteFriendToRoom(target.id,fid);
+      }
+    }},"방 초대"):null,
     h("button",{class:"btn",onclick:()=>openDM(fid)},"1:1 채팅"),
     twoStep(h("button",{class:"link"},"삭제"),"삭제","한 번 더",async()=>{
       try{must(await sb.from("friends").delete().eq("user_id",S.uid).eq("friend_id",fid));loadFriends();}catch(e){handleErr(e);}}))));
@@ -2974,6 +3147,7 @@ function subscribeGlobal(){
     .on("postgres_changes",{event:"*",schema:"public",table:"room_members",filter:"user_id=eq."+S.uid},rr)
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},rr)
     .on("postgres_changes",{event:"*",schema:"public",table:"friends"},rf)
+    .on("postgres_changes",{event:"*",schema:"public",table:"room_invites"},debounce(loadInvites,300))
     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles"},p=>{
       const n=p.new;if(!n||!n.id)return;
       if(n.name)S.names[n.id]=n.name;if("admin_badge" in n)S.badge[n.id]=!!n.admin_badge;
