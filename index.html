@@ -265,6 +265,16 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--accent)}
 .rec-item-pt{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rec-item-pm{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
 .rec-item-thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none;background:var(--chip);border:1px solid var(--line)}
+/* 급식 배너 (광고형) */
+.meal-banner{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 12px;padding:12px 14px;border:none;border-radius:14px;cursor:pointer;text-align:left;font:inherit;color:#fff;background:linear-gradient(135deg,#ff8a4c 0%,#ff5c8a 45%,#7c5cff 100%);box-shadow:0 6px 18px rgba(255,92,138,.28);position:relative;overflow:hidden}
+.meal-banner::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,rgba(255,255,255,.22),transparent 40%,transparent 60%,rgba(255,255,255,.12));pointer-events:none}
+.meal-banner:hover{filter:brightness(1.05)}
+.meal-banner:active{transform:scale(.99)}
+.meal-banner .meal-ico{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:22px;flex:none}
+.meal-banner .meal-body{flex:1;min-width:0;position:relative}
+.meal-banner .meal-title{font-weight:800;font-size:15px;letter-spacing:-.02em}
+.meal-banner .meal-sub{font-size:12px;opacity:.92;margin-top:2px}
+.meal-banner .meal-go{font-size:13px;font-weight:700;opacity:.95;white-space:nowrap}
 /* 파일 첨부 카드 */
 .file-card{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none!important;max-width:min(320px,76vw);transition:background .15s}
 .file-card:hover{background:var(--chip)}
@@ -1494,8 +1504,19 @@ function viewBoard(main){
       h("button",{"aria-pressed":String(cur===k),onclick:()=>{try{localStorage.setItem("boardSort",k);}catch(e){}drawSorts();updatePostList();}},l)));
   };
   drawSorts();
+  const mealBanner=h("button",{class:"meal-banner",type:"button","aria-label":"다정고 오늘의 급식 보기",onclick:()=>{
+    window.open("https://school-meal.asamaru.net/%ED%95%99%EA%B5%90/%EB%8B%A4%EC%A0%95%EA%B3%A0%EB%93%B1%ED%95%99%EA%B5%90/","_blank","noopener,noreferrer");
+  }},
+    h("span",{class:"meal-ico"},"🍱"),
+    h("span",{class:"meal-body"},
+      h("div",{class:"meal-title"},"다정고 오늘의 급식 보기"),
+      h("div",{class:"meal-sub"},"중식 · 석식 식단표 · 알레르기 정보"),
+    ),
+    h("span",{class:"meal-go"},"바로가기 ›")
+  );
   main.append(h("div",{class:"head"},h("h1",{text:"게시판"}),h("button",{class:"btn primary",onclick:()=>go("board",{name:"write"})},"글쓰기")),
     h("div",{id:"todayrec"}),
+    mealBanner,
     h("button",{class:"panel",style:"display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;margin:0 0 10px;padding:10px 14px;font:inherit;color:inherit",onclick:()=>showNews(true),"aria-label":"업데이트 내역 보기"},
       h("span",{class:"pin-tag",style:"margin:0"},"업데이트"),
       h("span",{style:"flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},NEWS[0].date+" · "+NEWS[0].title),
