@@ -1065,11 +1065,14 @@ async function syncPush(){
 
 /* 이름 표시 */
 const pendingNames=new Set();
-S.badge=S.badge||{};S.avatar=S.avatar||{};S.bio=S.bio||{};S.code=S.code||{};
+S.badge=S.badge||{};S.avatar=S.avatar||{};S.bio=S.bio||{};S.code=S.code||{};S.adminNames=S.adminNames||{};
 const _chatTs=[];
 function chatTooFast(){const n=Date.now();while(_chatTs.length&&n-_chatTs[0]>10000)_chatTs.shift();if(_chatTs.length>=12){toast("메시지를 너무 빨리 보내고 있어요. 잠깐 쉬었다가 보내 주세요.");return true;}_chatTs.push(n);return false;}
-function badgeEl(uid){if(!(S.badge&&S.badge[uid]))return null;const sup=!!(S.supers&&S.supers[uid]);return h("span",{class:"admin-tag",title:sup?"창조자":"관리자"},sup?"창조자":"관리자");}
+/* 관리자 전용 닉네임(S.adminNames)과 공개 활동 닉네임(S.names)을 분리해요.
+   공개 화면·일반 사용자에게는 항상 활동 닉네임만 보이고, 관리자 배지도 관리자 모드에서만 보여요. */
+function badgeEl(uid){if(!(S.badge&&S.badge[uid])||!S.admin)return null;const sup=!!(S.supers&&S.supers[uid]);return h("span",{class:"admin-tag",title:sup?"창조자":"관리자"},sup?"창조자":"관리자");}
 function nameSpan(uid,link){const p={"data-uid":uid||""};if(link){p.class="pf";p["data-pf"]=uid||"";}return h("span",p,S.names[uid]||"…",badgeEl(uid));}
+function adminDisplayName(uid,fallback){return (S.adminNames&&S.adminNames[uid])||fallback||S.names[uid]||"…";}
 function avEl(uid,link,size){const p={class:"av"+(size?" "+size:"")+(link?" pf":""),"data-initial":uid||""};if(link)p["data-pf"]=uid||"";else p["aria-hidden"]="true";return h("span",p,"·");}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pf]");if(t&&t.dataset.pf)showProfile(t.dataset.pf);});
 function paintNames(){
@@ -1082,12 +1085,14 @@ function paintNames(){
   }
 }
 async function fetchProfiles(ids){
-  let res=await sb.from("profiles").select("id,name,admin_badge,code,bio,avatar_url").in("id",ids);
+  let res=await sb.from("profiles").select("id,name,admin_name,admin_badge,code,bio,avatar_url").in("id",ids);
+  if(res.error)res=await sb.from("profiles").select("id,name,admin_badge,code,bio,avatar_url").in("id",ids);
   if(res.error)res=await sb.from("profiles").select("id,name,admin_badge,bio,avatar_url").in("id",ids);
   if(res.error)res=await sb.from("profiles").select("id,name,admin_badge").in("id",ids);
   if(res.error)res=await sb.from("profiles").select("id,name").in("id",ids);
   for(const p of res.data||[]){
     S.names[p.id]=p.name;S.badge[p.id]=!!p.admin_badge;
+    if("admin_name" in p)S.adminNames[p.id]=p.admin_name||null;
     S.avatar[p.id]=p.avatar_url||null;S.bio[p.id]=p.bio||null;if(p.code)S.code[p.id]=p.code;
   }
 }
@@ -1964,7 +1969,8 @@ function viewAdmin(main){
   const showActivity=async u=>{
     if(!S.isAdmin||!S.admin){toast("관리자 모드에서만 확인할 수 있어요.");return;}
     activityPanel.style.display="";
-    activityTitle.textContent=u.name+"님의 활동 기록";
+    const disp=adminDisplayName(u.id,u.name);
+    activityTitle.textContent=disp+"님의 활동 기록";
     activityList.replaceChildren(h("li",{class:"empty"},"불러오는 중…"));
     document.addEventListener("keydown",activityKeyHandler);
     try{
@@ -1981,13 +1987,19 @@ function viewAdmin(main){
   };
   const drawUsers=()=>{
     const q=search.value.trim().toLowerCase();
-    const list=users.filter(u=>!q||(u.name||"").toLowerCase().includes(q)||(u.code||"").toLowerCase().includes(q)||(loginIds[u.id]||"").toLowerCase().includes(q));
+    const list=users.filter(u=>{
+      if(!q)return true;
+      const an=(S.adminNames[u.id]||"").toLowerCase();
+      return (u.name||"").toLowerCase().includes(q)||an.includes(q)||(u.code||"").toLowerCase().includes(q)||(loginIds[u.id]||"").toLowerCase().includes(q);
+    });
     if(!list.length){ul.replaceChildren(h("li",{class:"empty"},"사람이 없어요"));return;}
     ul.replaceChildren(...list.map(u=>{
+      const disp=adminDisplayName(u.id,u.name);
+      const pub=S.names[u.id]||u.name;
       const btn=u.admin?null:h("button",{class:u.banned?"btn":"btn danger"},u.banned?"차단 해제":"차단");
       if(btn)btn.addEventListener("click",async()=>{
         btn.disabled=true;
-        try{must(await sb.rpc("admin_set_ban",{p_user:u.id,p_ban:!u.banned}));u.banned=!u.banned;toast(u.banned?u.name+"님을 차단했어요":u.name+"님 차단을 풀었어요");drawUsers();}
+        try{must(await sb.rpc("admin_set_ban",{p_user:u.id,p_ban:!u.banned}));u.banned=!u.banned;toast(u.banned?disp+"님을 차단했어요":disp+"님 차단을 풀었어요");drawUsers();}
         catch(e){handleErr(e);btn.disabled=false;}
       });
       const activityBtn=h("button",{class:"btn"},"활동 기록");
@@ -1995,23 +2007,28 @@ function viewAdmin(main){
       const pwBtn=(u.id===S.uid||supers[u.id])?null:h("button",{class:"btn"},"비번 재설정");
       const apBtn=(S.isSuper&&u.id!==S.uid&&!supers[u.id])?h("button",{class:"btn"},u.admin?"관리자 해임":"관리자 임명"):null;
       if(apBtn)apBtn.addEventListener("click",async()=>{
-        if(!confirm(u.name+"님을 "+(u.admin?"관리자에서 해임":"관리자로 임명")+"할까요?"))return;
+        if(!confirm(disp+"님을 "+(u.admin?"관리자에서 해임":"관리자로 임명")+"할까요?"))return;
         apBtn.disabled=true;
         try{must(await sb.rpc("admin_set_admin",{p_user:u.id,p_on:!u.admin}));toast(u.admin?"해임했어요":"관리자로 임명했어요");await loadUsers();}
         catch(e){handleErr(e);apBtn.disabled=false;}
       });
       if(pwBtn)pwBtn.addEventListener("click",async()=>{
-        const pw=prompt(u.name+"님의 임시 비밀번호를 입력해 주세요 (6자 이상).\n친구가 로그인한 뒤 직접 바꾸게 안내해 주세요.");
+        const pw=prompt(disp+"님의 임시 비밀번호를 입력해 주세요 (6자 이상).\n친구가 로그인한 뒤 직접 바꾸게 안내해 주세요.");
         if(pw===null)return;
         if(pw.length<6){toast("비밀번호는 6자 이상이어야 해요.");return;}
         pwBtn.disabled=true;
-        try{must(await sb.rpc("admin_reset_password",{p_user:u.id,p_password:pw}));toast(u.name+"님의 비밀번호를 바꿨어요");}
+        try{must(await sb.rpc("admin_reset_password",{p_user:u.id,p_password:pw}));toast(disp+"님의 비밀번호를 바꿨어요");}
         catch(e){handleErr(e);}
         pwBtn.disabled=false;
       });
+      const subParts=[];
+      if(loginIds[u.id])subParts.push("아이디 "+loginIds[u.id]);
+      if(S.adminNames[u.id]&&pub&&S.adminNames[u.id]!==pub)subParts.push("활동닉 "+pub);
+      subParts.push("코드 "+u.code);
+      subParts.push(new Date(u.created_at).toLocaleDateString("ko-KR")+" 가입");
       return h("li",{},
-        h("span",{class:"fn"},u.name,u.admin?h("span",{class:"admin-tag"},supers[u.id]?"창조자":"관리자"):null,u.banned?h("span",{class:"banned-tag"},"차단됨"):null,
-          h("span",{class:"sub"},(loginIds[u.id]?"아이디 "+loginIds[u.id]+" · ":"")+"코드 "+u.code+" · "+new Date(u.created_at).toLocaleDateString("ko-KR")+" 가입")),
+        h("span",{class:"fn"},disp,u.admin?h("span",{class:"admin-tag"},supers[u.id]?"창조자":"관리자"):null,u.banned?h("span",{class:"banned-tag"},"차단됨"):null,
+          h("span",{class:"sub"},subParts.join(" · "))),
         h("div",{class:"row"},activityBtn,apBtn,pwBtn,btn));
     }));
   };
@@ -2019,6 +2036,7 @@ function viewAdmin(main){
   const loadUsers=async()=>{try{users=must(await sb.rpc("admin_list_users"));
     try{loginIds={};if(S.isSuper)must(await sb.rpc("admin_list_login_ids")).forEach(x=>{loginIds[x.user_id]=x.login_id;});}catch(e){console.warn("login ids",e);toast("아이디를 못 불러왔어요: "+String((e&&e.message)||e).slice(0,120));}
     try{supers={};must(await sb.rpc("admin_list_supers")).forEach(x=>{supers[x.uid]=true;});}catch(e){console.warn("supers",e);}
+    try{await fetchProfiles(users.map(u=>u.id));}catch(e){}
     drawUsers();}catch(e){handleErr(e);ul.replaceChildren(h("li",{class:"empty"},"불러오지 못했어요"));}};
   const loadAllRooms=async()=>{
     try{
@@ -2872,6 +2890,10 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
+  {id:"2026-12-02-admin-names",date:"12월 2일",title:"관리자 닉네임과 공개 활동 닉네임 분리",items:[
+    "관리자는 설정에서 '공개 활동 닉네임'과 '관리자 닉네임'을 따로 정할 수 있어요.",
+    "게시글·댓글·채팅·프로필 등 공개 화면에는 활동 닉네임만 보이고, 관리자 배지도 일반 사용자에게는 보이지 않아요.",
+    "관리자 목록과 활동 기록에서는 관리자 닉네임이 표시돼요. 권한은 닉네임과 무관하게 그대로 유지돼요."]},
   {id:"2026-12-02-files-rec-thumb",date:"12월 2일",title:"파일 전송 · 주간 추천글 · 목록 미리보기 이미지 추가",items:[
     "채팅과 게시판에서 일반 파일(PDF, 문서, 압축파일 등 최대 20MB)을 주고받을 수 있어요.",
     "게시판 상단에 추천·댓글·조회수 기준을 모두 충족한 글을 보여주는 '주간 추천글' 영역이 추가됐어요.",
@@ -2937,7 +2959,7 @@ async function syncAdminBadge(){
 }
 function setAdminMode(on){
   try{localStorage.setItem("adminMode",on?"on":"off");}catch(e){}
-  S.admin=S.isAdmin&&on;renderNav(true);syncAdminBadge();
+  S.admin=S.isAdmin&&on;renderNav(true);syncAdminBadge();paintNames();
   toast(on?"관리자 모드를 켰어요":"관리자 모드를 껐어요. 일반 사용자처럼 보여요.");
 }
 const THEMES=[["original","기본",["#F4F5F7","#4A6FA5","#DCE6F4"]],["pink","핑크",["#F3F1F6","#C73E73","#F6E3EC"]],["white","화이트",["#FFFFFF","#111113","#ECECEE"]],["black","블랙",["#000000","#FFFFFF","#222222"]]];
@@ -3027,13 +3049,37 @@ function viewSettings(main){
   };
   drawMuted();
 
-  const nick=h("input",{type:"text",value:S.me.name,maxlength:"20"});
-  const nickBtn=h("button",{class:"btn"},"닉네임 변경");
+  // 공개 활동 닉네임 (모든 사용자에게 보이는 이름)
+  const nick=h("input",{type:"text",value:S.me.name,maxlength:"20","aria-label":"공개 활동 닉네임"});
+  const nickBtn=h("button",{class:"btn"},S.isAdmin?"공개 닉네임 저장":"닉네임 변경");
   nickBtn.addEventListener("click",async()=>{
     const n=nick.value.trim().slice(0,20);if(!n||n===S.me.name)return;nickBtn.disabled=true;
-    try{must(await sb.from("profiles").update({name:n}).eq("id",S.uid));S.me.name=n;S.names[S.uid]=n;toast("닉네임을 바꿨어요");}catch(e){handleErr(e);}
+    try{must(await sb.from("profiles").update({name:n}).eq("id",S.uid));S.me.name=n;S.names[S.uid]=n;toast(S.isAdmin?"공개 활동 닉네임을 바꿨어요":"닉네임을 바꿨어요");}catch(e){handleErr(e);}
     nickBtn.disabled=false;
   });
+  // 관리자 전용 닉네임 (관리자 화면에서만 보임, 권한과 무관)
+  let adminNickRow=null;
+  if(S.isAdmin){
+    const aNick=h("input",{type:"text",value:S.me.admin_name||"",maxlength:"20",placeholder:"비우면 공개 닉네임과 같게 보여요","aria-label":"관리자 닉네임"});
+    const aNickBtn=h("button",{class:"btn"},"관리자 닉네임 저장");
+    aNickBtn.addEventListener("click",async()=>{
+      const n=aNick.value.trim().slice(0,20);
+      aNickBtn.disabled=true;
+      try{
+        must(await sb.from("profiles").update({admin_name:n||null}).eq("id",S.uid));
+        S.me.admin_name=n||null;S.adminNames[S.uid]=n||null;
+        toast(n?"관리자 닉네임을 바꿨어요":"관리자 닉네임을 비웠어요 (공개 닉네임으로 보여요)");
+      }catch(e){
+        if(/admin_name|column .* does not exist/i.test((e&&e.message)||""))toast("관리자 닉네임 설정이 필요해요. 프로필 테이블에 admin_name 컬럼을 추가해 주세요.");
+        else handleErr(e);
+      }
+      aNickBtn.disabled=false;
+    });
+    adminNickRow=h("div",{style:"margin-top:10px"},
+      h("h2",{style:"margin:0 0 6px"},"관리자 닉네임"),
+      h("div",{class:"row"},aNick,aNickBtn),
+      h("p",{class:"hint",style:"margin:6px 0 0"},"관리자 목록·활동 기록 등 관리 화면에서만 보여요. 게시글·댓글·채팅에는 공개 활동 닉네임이 표시되고, 관리자 배지도 일반 사용자에게는 보이지 않아요."));
+  }
   const pw1=h("input",{type:"password",placeholder:"새 비밀번호 (6자 이상)",autocomplete:"new-password",maxlength:"72"});
   const pw2=h("input",{type:"password",placeholder:"새 비밀번호 한 번 더",autocomplete:"new-password",maxlength:"72"});
   const chgPwBtn=h("button",{class:"btn"},"비밀번호 변경");
@@ -3090,7 +3136,9 @@ function viewSettings(main){
         location.replace(location.pathname+"?v="+Date.now());
       }},"앱 새로 불러오기")),
     profilePanel(),
-    h("div",{class:"panel"},h("h2",{},"내 정보"),h("div",{class:"row"},nick,nickBtn),
+    h("div",{class:"panel"},h("h2",{},S.isAdmin?"공개 활동 닉네임":"내 정보"),h("div",{class:"row"},nick,nickBtn),
+      S.isAdmin?h("p",{class:"hint",style:"margin:6px 0 0"},"게시글·댓글·채팅·프로필 등 모든 공개 화면에 이 이름으로 보여요. 관리자 권한과는 아무 관련이 없어요."):null,
+      adminNickRow,
       S.anon?null:h("div",{style:"margin-top:10px"},h("div",{class:"row"},pw1),h("div",{class:"row",style:"margin-top:6px"},pw2,chgPwBtn),
         h("p",{class:"hint",style:"margin:6px 0 0"},"관리자에게 임시 비밀번호를 받았다면 로그인한 뒤 여기서 내 비밀번호로 바꿔 주세요.")),
       h("div",{class:"row",style:"margin-top:10px;flex-wrap:wrap"},out)));
@@ -3151,6 +3199,7 @@ function subscribeGlobal(){
     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles"},p=>{
       const n=p.new;if(!n||!n.id)return;
       if(n.name)S.names[n.id]=n.name;if("admin_badge" in n)S.badge[n.id]=!!n.admin_badge;
+      if("admin_name" in n)S.adminNames[n.id]=n.admin_name||null;
       paintNames();
     })
     .on("postgres_changes",{event:"*",schema:"public",table:"site_notice"},debounce(loadSiteNotice,300))
@@ -3168,12 +3217,13 @@ async function onSession(session){
   try{
     let p=null;
     for(let i=0;i<3&&!p;i++){
-      let r=await sb.from("profiles").select("id,name,code,bio,avatar_url").eq("id",S.uid).maybeSingle();
+      let r=await sb.from("profiles").select("id,name,admin_name,code,bio,avatar_url").eq("id",S.uid).maybeSingle();
+      if(r.error)r=await sb.from("profiles").select("id,name,code,bio,avatar_url").eq("id",S.uid).maybeSingle();
       if(r.error)r=await sb.from("profiles").select("id,name,code").eq("id",S.uid).maybeSingle();
       p=r.data;if(!p)await new Promise(ok=>setTimeout(ok,600));
     }
     if(!p){toast("프로필을 찾지 못했어요. 데이터베이스 설정(setup.sql)을 실행했는지 확인해 주세요.");S.started=false;await sb.auth.signOut();return;}
-    S.me={name:p.name,code:p.code};S.names[S.uid]=p.name;S.avatar[S.uid]=p.avatar_url||null;S.bio[S.uid]=p.bio||null;S.code[S.uid]=p.code;
+    S.me={name:p.name,code:p.code,admin_name:p.admin_name||null};S.names[S.uid]=p.name;S.adminNames[S.uid]=p.admin_name||null;S.avatar[S.uid]=p.avatar_url||null;S.bio[S.uid]=p.bio||null;S.code[S.uid]=p.code;
     S.isAdmin=false;S.isSuper=false;try{const {data}=await sb.rpc("is_admin");S.isAdmin=data===true;}catch(e){}
     if(S.isAdmin){try{const {data}=await sb.rpc("is_super");S.isSuper=data===true;}catch(e){}}
     S.supers={};try{const r=await sb.rpc("super_ids");(r.data||[]).forEach(x=>{S.supers[x.uid]=true;});}catch(e){}
