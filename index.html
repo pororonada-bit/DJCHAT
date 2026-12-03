@@ -1481,11 +1481,12 @@ function getPostPreviewMedia(p){
 }
 function buildPostPreviewEl(p){
   const {firstImg,emojis}=getPostPreviewMedia(p);
-  if(!firstImg&&!emojis.length)return null;
-  const kids=[];
-  if(firstImg)kids.push(h("img",{class:"post-prev-thumb",src:firstImg,alt:"미리보기 이미지",loading:"lazy",decoding:"async"}));
-  for(const em of emojis.slice(0,2))kids.push(h("img",{class:"post-prev-emo",src:em.src,alt:em.alt,title:em.alt,loading:"lazy",decoding:"async"}));
-  return h("span",{class:"post-prev"},...kids);
+  if(firstImg)return h("span",{class:"post-prev"},h("img",{class:"post-prev-thumb",src:firstImg,alt:"미리보기 이미지",loading:"lazy",decoding:"async"}));
+  if(emojis.length){
+    const em=emojis[0];
+    return h("span",{class:"post-prev"},h("img",{class:"post-prev-emo",src:em.src,alt:em.alt,title:em.alt,loading:"lazy",decoding:"async"}));
+  }
+  return null;
 }
 function drawTodayRec(){
   const box=$("#todayrec");if(!box)return;
