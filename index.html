@@ -1579,7 +1579,7 @@ function updatePostList(){
     const {firstImg}=getPostPreviewMedia(p);
     ul.append(h("li",{},h("button",{class:"post-row"+(p.pinned?" pinned":""),onclick:()=>go("board",{name:"post",id:p.id})},
       h("span",{class:"post-main"},
-        h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(firstImg?"📷 ":"")+p.title,p.cmtN?h("span",{class:"cnt"}," ["+p.cmtN+"]"):null),
+        h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(firstImg?"📷 ":"")+p.title),
         h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0)))),
       buildPostPreviewEl(p))));
   }
