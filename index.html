@@ -1585,13 +1585,27 @@ function updatePostList(){
   }
   fillNames();
 }
-function viewWrite(main){
+function viewWrite(main,post=null){
+  const edit=!!post, uid=S.uid;
+  if(edit&&(!uid||post.author!==uid))return;
+  const close=()=>edit?go("board",{name:"post",id:post.id}):go("board");
   const title=h("input",{type:"text",placeholder:"제목",maxlength:"100"});
   const editor=h("div",{class:"rich-editor",contenteditable:"true",role:"textbox","aria-multiline":"true","aria-label":"게시글 내용","data-placeholder":"여기에 글을 작성하세요. 사진과 이모티콘도 원하는 위치에 넣을 수 있어요."});
   const preview=h("div",{class:"rich-preview",hidden:true});
-  const pdk="draft:post:"+S.uid;
+  const pdk="draft:post:"+uid+(edit?":edit:"+post.id:"");
+  if(edit){
+    title.value=post.title;
+    const rich=richPostContent(post.body);
+    if(rich!==null)editor.innerHTML=cleanRichPostHTML(rich);
+    else {
+      editor.innerText=post.body||"";
+      for(const url of post.images||[]){
+        if(typeof url==="string"&&/^https:\/\//i.test(url))editor.append(h("img",{src:url,"data-dj-photo":"1",contenteditable:"false",alt:"기존 사진"}));
+      }
+    }
+  }
   const MAX_CHARS=100000,MAX_PHOTOS=10;
-  let savedRange=null,uploading=0;
+  let savedRange=null,uploading=0,saving=false;
   try{
     const d=JSON.parse(localStorage.getItem(pdk)||"null");
     if(d&&(d.t||d.html||d.b)){
@@ -1602,7 +1616,7 @@ function viewWrite(main){
     }
   }catch(e){}
   const count=h("div",{class:"rich-count"},"0 / 100,000자");
-  const btn=h("button",{class:"btn primary"},"등록");
+  const btn=h("button",{class:"btn primary"},edit?"변경 저장":"등록");
   const pinChk=h("input",{type:"checkbox"});
   const saveCaret=()=>{
     const sel=window.getSelection();
@@ -1629,7 +1643,7 @@ function viewWrite(main){
     const n=(editor.innerText||editor.textContent||"").length;
     count.textContent=n.toLocaleString("ko-KR")+" / 100,000자";
     count.classList.toggle("over",n>MAX_CHARS);
-    btn.disabled=n>MAX_CHARS||!!uploading;
+    btn.disabled=saving||n>MAX_CHARS||!!uploading;
   };
   const insertNode=node=>{
     const range=restoreCaret();
@@ -1758,30 +1772,38 @@ function viewWrite(main){
     else{preview.hidden=true;editor.hidden=false;previewBtn.textContent="미리보기";editor.focus();}
   });
   btn.addEventListener("click",async()=>{
+    if(saving)return;
     const t=title.value.trim(),plain=editor.innerText||editor.textContent||"";
     if(!t){toast("제목을 입력해 주세요");title.focus();return;}
     if(!plain.trim()&&!editor.querySelector("img,a.file-card")){toast("내용을 입력해 주세요");editor.focus();return;}
     if(plain.length>MAX_CHARS){toast("글은 100,000자까지 작성할 수 있어요.");return;}
     if(uploading){toast("사진을 올리는 중이에요. 잠시만 기다려 주세요.");return;}
-    btn.disabled=true;
+    saving=true;btn.disabled=true;
     try{
       const safeHTML=cleanRichPostHTML(editor.innerHTML);
       const body=RICH_POST_PREFIX+safeHTML;
       const imageUrls=[...editor.querySelectorAll("img[data-dj-photo]")].map(img=>img.src).filter(src=>/^https:\/\//i.test(src)).slice(0,MAX_PHOTOS);
+      if(edit){
+        if(S.uid!==uid)throw new Error("로그인이 바뀌었어요. 다시 열어 주세요.");
+        const result=must(await sb.from("posts").update({title:t.slice(0,100),body:RICH_POST_PREFIX+cleanRichPostHTML(editor.innerHTML),images:imageUrls}).eq("id",post.id).eq("author",uid).select("id").maybeSingle());
+        if(!result)throw new Error("저장할 수 없어요. 글이 삭제됐거나 수정 권한이 없어요.");
+        try{localStorage.removeItem(pdk);}catch(e){}
+        toast("글을 수정했어요");loadPosts();if(main.contains(editor)&&S.uid===uid)close();return;
+      }
       const payload={title:t.slice(0,100),body,images:imageUrls};
       const row=must(await sb.from("posts").insert(payload).select("id").single());
       try{localStorage.removeItem(pdk);}catch(e){}
       if(S.admin&&pinChk.checked){try{must(await sb.rpc("admin_pin_post",{p_post:row.id,p_pin:true}));}catch(e){handleErr(e);}}
       toast(S.admin&&pinChk.checked?"공지로 올렸어요":"글을 등록했어요");loadPosts();go("board",{name:"post",id:row.id});
-    }catch(e){handleErr(e);btn.disabled=false;}
+    }catch(e){handleErr(e);}finally{saving=false;updateCount();}
   });
-  main.append(h("div",{class:"head"},h("h1",{text:"글쓰기"})),
+  main.append(h("div",{class:"head"},h("h1",{text:edit?"글 수정":"글쓰기"})),
     h("div",{class:"write"},title,
       h("div",{class:"rich-toolbar"},boldBtn,italicBtn,quoteBtn,photoBtn,fileBtn,emojiBtn,previewBtn),
       editor,preview,count,emoPanel,
       h("p",{class:"hint"},"사진, 파일(최대 20MB), 이모티콘은 커서가 있는 위치에 삽입돼요. 사진은 최대 10장, 글은 최대 100,000자까지 작성할 수 있어요."),
-      S.admin?h("label",{class:"check",style:"margin:0"},pinChk,"📌 공지로 올리기 (게시판 맨 위에 항상 고정)"):null,
-      h("div",{class:"row",style:"justify-content:space-between"},h("button",{class:"btn",onclick:()=>{try{localStorage.removeItem(pdk);}catch(e){}go("board");}},"취소"),btn)));
+      !edit&&S.admin?h("label",{class:"check",style:"margin:0"},pinChk,"📌 공지로 올리기 (게시판 맨 위에 항상 고정)"):null,
+      h("div",{class:"row",style:"justify-content:space-between"},h("button",{class:"btn",onclick:()=>{try{localStorage.removeItem(pdk);}catch(e){}close();}},"취소"),btn)));
   updateCount();title.focus();
 }
 function viewPost(main,id){
@@ -1858,6 +1880,10 @@ function viewPost(main,id){
     likeBtn.addEventListener("click",async()=>{likeBtn.disabled=true;
       try{if(liked)must(await sb.from("likes").delete().eq("post_id",id).eq("user_id",S.uid));else must(await sb.from("likes").insert({post_id:id}));await loadLikes();}
       catch(e){handleErr(e);}likeBtn.disabled=false;});
+    const editBtn=S.uid&&post.author===S.uid?h("button",{class:"btn",onclick:()=>{
+      if(post.author!==S.uid)return;
+      main.replaceChildren();viewWrite(main,post);window.scrollTo(0,0);
+    }},"수정"):null;
     const del=(post.author===S.uid||S.admin)?twoStep(h("button",{class:"btn danger"},"삭제"),"삭제","한 번 더 누르면 삭제",async()=>{
       try{must(await sb.from("posts").delete().eq("id",id));toast("글을 삭제했어요");loadPosts();go("board");}catch(e){handleErr(e);}}):null;
     const pinBtn=S.admin?h("button",{class:"btn"},post.pinned?"공지 해제":"📌 공지로 고정"):null;
@@ -1867,7 +1893,7 @@ function viewPost(main,id){
     art.replaceChildren(post.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,h("h1",{},post.title),h("div",{class:"pm"},nameSpan(post.author,true),h("span",{},fmt(post.created_at)),h("span",{},"조회 "+(post.views||0))),
       fillPostBody(h("div",{class:"body"}),post.body||""),
       !isRichPost(post.body)&&post.images&&post.images.length?h("div",{class:"imgs"},post.images.map(u=>photoLink(u))):null,
-      rxBox,h("div",{class:"post-actions"},likeBtn,pinBtn,del));
+      rxBox,h("div",{class:"post-actions"},likeBtn,pinBtn,editBtn,del));
     fillNames();
   };
   const loadPost=async()=>{try{const {data}=await sb.from("posts").select("*").eq("id",id).maybeSingle();post=data||null;draw();}catch(e){console.warn(e);}};
