@@ -1656,8 +1656,10 @@ function viewWrite(main){
     saveCaret();
     // 클립보드 HTML은 허용된 서식만 남겨 현재 커서 위치에 삽입
     if(html){
-      // 동일한 이미지가 HTML URL과 image/png 클립보드 항목으로 함께 오는 경우 중복 삽입 방지
-      const pasteSource=imageFiles.length?html.replace(/<img\b[^>]*>/gi,""):html;
+      // Google 문서의 복사 HTML에는 임시 이미지 URL/추적용 이미지가 섞일 수 있어요.
+      // 본문에는 텍스트와 서식만 붙이고, 사진은 다정챗의 사진 넣기 기능으로
+      // 업로드된 파일만 게시글 이미지로 저장해 외부 이미지 URL이 등록을 막지 않게 합니다.
+      const pasteSource=html.replace(/<img\b[^>]*>/gi,"");
       const safe=cleanRichPostHTML(pasteSource);
       const tmp=document.createElement("div");tmp.innerHTML=safe;
       const range=restoreCaret();range.deleteContents();
