@@ -1590,7 +1590,7 @@ function viewWrite(main){
   const editor=h("div",{class:"rich-editor",contenteditable:"true",role:"textbox","aria-multiline":"true","aria-label":"게시글 내용","data-placeholder":"여기에 글을 작성하세요. 사진과 이모티콘도 원하는 위치에 넣을 수 있어요."});
   const preview=h("div",{class:"rich-preview",hidden:true});
   const pdk="draft:post:"+S.uid;
-  const MAX_CHARS=100000,MAX_PHOTOS=20;
+  const MAX_CHARS=100000,MAX_PHOTOS=10;
   let savedRange=null,uploading=0;
   try{
     const d=JSON.parse(localStorage.getItem(pdk)||"null");
@@ -1675,7 +1675,7 @@ function viewWrite(main){
     }
     const remain=Math.max(0,MAX_PHOTOS-editor.querySelectorAll("img[data-dj-photo]").length);
     const files=imageFiles.slice(0,remain);
-    if(imageFiles.length>remain)toast("사진은 게시글 하나에 최대 20장까지 넣을 수 있어요.");
+    if(imageFiles.length>remain)toast("사진은 게시글 하나에 최대 10장까지 넣을 수 있어요.");
     if(files.length){
       uploading+=files.length;updateCount();
       try{
@@ -1717,7 +1717,7 @@ function viewWrite(main){
   photoBtn.addEventListener("click",async()=>{
     saveCaret();
     const remain=MAX_PHOTOS-editor.querySelectorAll("img[data-dj-photo]").length;
-    if(remain<=0){toast("사진은 게시글 하나에 최대 20장까지 넣을 수 있어요.");return;}
+    if(remain<=0){toast("사진은 게시글 하나에 최대 10장까지 넣을 수 있어요.");return;}
     const files=(await pickFiles(true)).slice(0,remain);if(!files.length)return;
     uploading=files.length;photoBtn.disabled=true;photoBtn.textContent="올리는 중…";updateCount();
     for(const file of files){
@@ -1773,25 +1773,13 @@ function viewWrite(main){
       try{localStorage.removeItem(pdk);}catch(e){}
       if(S.admin&&pinChk.checked){try{must(await sb.rpc("admin_pin_post",{p_post:row.id,p_pin:true}));}catch(e){handleErr(e);}}
       toast(S.admin&&pinChk.checked?"공지로 올렸어요":"글을 등록했어요");loadPosts();go("board",{name:"post",id:row.id});
-    }catch(e){
-      // 게시글 등록 실패 원인을 사용자에게도 표시해 원인을 바로 확인할 수 있게 합니다.
-      console.error("게시글 등록 실패 상세",{
-        message:e?.message||e?.error_description||String(e),
-        details:e?.details||"", hint:e?.hint||"", code:e?.code||"", status:e?.status||""
-      });
-      const detail=[e?.message,e?.details,e?.hint].filter(Boolean).join(" / ").replace(/\s+/g," ").slice(0,220);
-      if(/row-level security|permission/i.test(detail))toast("게시글 등록 권한 오류: 로그인 상태와 posts 정책을 확인해 주세요.");
-      else if(/column .*images|images.*does not exist|schema cache/i.test(detail))toast("게시글 사진 설정 오류: add-photos.sql 적용 여부를 확인해 주세요.");
-      else if(/Failed to fetch|NetworkError|fetch/i.test(detail))toast("서버 연결 오류: 인터넷 연결을 확인하고 다시 시도해 주세요.");
-      else toast("게시글 등록 실패"+(detail?": "+detail:". 브라우저 콘솔의 오류 내용을 확인해 주세요."));
-      btn.disabled=false;
-    }
+    }catch(e){handleErr(e);btn.disabled=false;}
   });
   main.append(h("div",{class:"head"},h("h1",{text:"글쓰기"})),
     h("div",{class:"write"},title,
       h("div",{class:"rich-toolbar"},boldBtn,italicBtn,quoteBtn,photoBtn,fileBtn,emojiBtn,previewBtn),
       editor,preview,count,emoPanel,
-      h("p",{class:"hint"},"사진, 파일(최대 20MB), 이모티콘은 커서가 있는 위치에 삽입돼요. 사진은 최대 20장, 글은 최대 100,000자까지 작성할 수 있어요."),
+      h("p",{class:"hint"},"사진, 파일(최대 20MB), 이모티콘은 커서가 있는 위치에 삽입돼요. 사진은 최대 10장, 글은 최대 100,000자까지 작성할 수 있어요."),
       S.admin?h("label",{class:"check",style:"margin:0"},pinChk,"📌 공지로 올리기 (게시판 맨 위에 항상 고정)"):null,
       h("div",{class:"row",style:"justify-content:space-between"},h("button",{class:"btn",onclick:()=>{try{localStorage.removeItem(pdk);}catch(e){}go("board");}},"취소"),btn)));
   updateCount();title.focus();
@@ -2901,7 +2889,7 @@ function showGuide(){
       "잠깐만 둘러보면 금방 익숙해져요."],
       n:S.anon?"닉네임으로 시작한 계정은 이 기기의 이 브라우저에만 저장돼요. 방문 기록을 지우거나 로그아웃하면 다시 들어올 수 없으니 조심하세요.":null},
     {e:"📝",t:"게시판",b:[
-      "글쓰기로 글을 올리고, 사진은 4장까지 붙일 수 있어요.",
+      "글쓰기로 글을 올리고, 사진은 10장까지 붙일 수 있어요.",
       "마음에 드는 글엔 추천을 눌러 주세요.",
       "댓글 옆 😊로 이모티콘 댓글도 달 수 있어요.",
       "목록 위에서 최신순 · 추천순 · 댓글순으로 볼 수 있어요."]},
