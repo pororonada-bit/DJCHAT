@@ -1773,7 +1773,19 @@ function viewWrite(main){
       try{localStorage.removeItem(pdk);}catch(e){}
       if(S.admin&&pinChk.checked){try{must(await sb.rpc("admin_pin_post",{p_post:row.id,p_pin:true}));}catch(e){handleErr(e);}}
       toast(S.admin&&pinChk.checked?"공지로 올렸어요":"글을 등록했어요");loadPosts();go("board",{name:"post",id:row.id});
-    }catch(e){handleErr(e);btn.disabled=false;}
+    }catch(e){
+      // 게시글 등록 실패 원인을 사용자에게도 표시해 원인을 바로 확인할 수 있게 합니다.
+      console.error("게시글 등록 실패 상세",{
+        message:e?.message||e?.error_description||String(e),
+        details:e?.details||"", hint:e?.hint||"", code:e?.code||"", status:e?.status||""
+      });
+      const detail=[e?.message,e?.details,e?.hint].filter(Boolean).join(" / ").replace(/\s+/g," ").slice(0,220);
+      if(/row-level security|permission/i.test(detail))toast("게시글 등록 권한 오류: 로그인 상태와 posts 정책을 확인해 주세요.");
+      else if(/column .*images|images.*does not exist|schema cache/i.test(detail))toast("게시글 사진 설정 오류: add-photos.sql 적용 여부를 확인해 주세요.");
+      else if(/Failed to fetch|NetworkError|fetch/i.test(detail))toast("서버 연결 오류: 인터넷 연결을 확인하고 다시 시도해 주세요.");
+      else toast("게시글 등록 실패"+(detail?": "+detail:". 브라우저 콘솔의 오류 내용을 확인해 주세요."));
+      btn.disabled=false;
+    }
   });
   main.append(h("div",{class:"head"},h("h1",{text:"글쓰기"})),
     h("div",{class:"write"},title,
