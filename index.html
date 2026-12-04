@@ -1481,12 +1481,11 @@ function getPostPreviewMedia(p){
 }
 function buildPostPreviewEl(p){
   const {firstImg,emojis}=getPostPreviewMedia(p);
-  if(firstImg)return h("span",{class:"post-prev"},h("img",{class:"post-prev-thumb",src:firstImg,alt:"미리보기 이미지",loading:"lazy",decoding:"async"}));
-  if(emojis.length){
-    const em=emojis[0];
-    return h("span",{class:"post-prev"},h("img",{class:"post-prev-emo",src:em.src,alt:em.alt,title:em.alt,loading:"lazy",decoding:"async"}));
-  }
-  return null;
+  if(!firstImg&&!emojis.length)return null;
+  const kids=[];
+  if(firstImg)kids.push(h("img",{class:"post-prev-thumb",src:firstImg,alt:"미리보기 이미지",loading:"lazy",decoding:"async"}));
+  for(const em of emojis.slice(0,2))kids.push(h("img",{class:"post-prev-emo",src:em.src,alt:em.alt,title:em.alt,loading:"lazy",decoding:"async"}));
+  return h("span",{class:"post-prev"},...kids);
 }
 function drawTodayRec(){
   const box=$("#todayrec");if(!box)return;
@@ -1644,6 +1643,51 @@ function viewWrite(main){
   };
   title.addEventListener("input",saveDraftPost);
   editor.addEventListener("input",()=>{saveCaret();updateCount();saveDraftPost();});
+  // 외부 문서/웹페이지에서 복사한 내용과 클립보드 이미지 붙여넣기 지원
+  editor.addEventListener("paste",async ev=>{
+    const cd=ev.clipboardData;
+    if(!cd)return;
+    const imageFiles=[...(cd.items||[])].filter(x=>x.kind==="file"&&x.type&&x.type.startsWith("image/")).map(x=>x.getAsFile()).filter(Boolean);
+    const html=cd.getData("text/html")||"";
+    const plain=cd.getData("text/plain")||"";
+    const hasHtmlImage=/<img\b/i.test(html);
+    if(!imageFiles.length&&!hasHtmlImage)return;
+    ev.preventDefault();
+    saveCaret();
+    // 클립보드 HTML은 허용된 서식만 남겨 현재 커서 위치에 삽입
+    if(html){
+      // 동일한 이미지가 HTML URL과 image/png 클립보드 항목으로 함께 오는 경우 중복 삽입 방지
+      const pasteSource=imageFiles.length?html.replace(/<img\b[^>]*>/gi,""):html;
+      const safe=cleanRichPostHTML(pasteSource);
+      const tmp=document.createElement("div");tmp.innerHTML=safe;
+      const range=restoreCaret();range.deleteContents();
+      const frag=document.createDocumentFragment();
+      while(tmp.firstChild)frag.append(tmp.firstChild);
+      const last=frag.lastChild;
+      range.insertNode(frag);
+      if(last){range.setStartAfter(last);range.collapse(true);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);savedRange=range.cloneRange();}
+    }else if(plain){
+      const range=restoreCaret();range.deleteContents();
+      const node=document.createTextNode(plain);range.insertNode(node);range.setStartAfter(node);range.collapse(true);
+      const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);savedRange=range.cloneRange();
+    }
+    const remain=Math.max(0,MAX_PHOTOS-editor.querySelectorAll("img[data-dj-photo]").length);
+    const files=imageFiles.slice(0,remain);
+    if(imageFiles.length>remain)toast("사진은 게시글 하나에 최대 20장까지 넣을 수 있어요.");
+    if(files.length){
+      uploading+=files.length;updateCount();
+      try{
+        for(const file of files){
+          try{
+            const url=await uploadPhoto(file);
+            insertNode(h("img",{src:url,alt:file.name||"붙여넣은 사진","data-dj-photo":"1",contenteditable:"false",title:"사진"}));
+          }catch(err){handleErr(err);}
+          finally{uploading=Math.max(0,uploading-1);updateCount();}
+        }
+      }finally{saveDraftPost();}
+    }
+    updateCount();saveDraftPost();
+  });
   ["keyup","mouseup","touchend"].forEach(ev=>editor.addEventListener(ev,saveCaret));
   document.addEventListener("selectionchange",()=>{if(document.activeElement===editor)saveCaret();});
 
