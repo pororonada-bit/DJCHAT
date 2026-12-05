@@ -253,7 +253,13 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--accent)}
 .post-prev-thumb{width:54px;height:54px;border-radius:10px;object-fit:cover;background:var(--chip);border:1px solid var(--line);display:block}
 .post-prev-emo{width:38px;height:38px;object-fit:contain;display:block}
 .pt{font-weight:500;overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}
-/* 주간 추천글 (게시판 상단) */
+/* 추천 게시글 및 태그 */
+.post-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.post-tag{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--chip);color:var(--muted);border-radius:999px;padding:2px 8px;font-size:11px;line-height:1.5}
+.tag-filter{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.tag-filter button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tag-input{width:100%;margin:4px 0 8px}
+/* 추천 게시글 (게시판 상단) */
 .rec-box{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:var(--r,16px);padding:13px 15px;margin-bottom:12px;box-shadow:var(--sh,none)}
 .rec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
 .rec-title{font-size:15px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:6px}
@@ -616,7 +622,7 @@ function handleErr(e){
   else if(m==="TOO_BIG"||/exceeded the maximum|too large/i.test(m))toast("사진이 너무 커요. 5MB 이하로 올려 주세요.");
   else if(m==="FILE_TOO_BIG")toast("파일이 너무 커요. 20MB 이하만 보낼 수 있어요.");
   else if(/mime type/i.test(m))toast("이 파일 형식은 저장소 설정 때문에 올릴 수 없어요. 안내받은 SQL을 실행해 주세요.");
-  else if(/admin_set_rec_rule|rec_rule/i.test(m))toast("주간 추천글 설정이 필요해요. SQL을 실행했는지 확인해 주세요.");
+  else if(/admin_set_rec_rule|rec_rule/i.test(m))toast("추천 게시글 설정이 필요해요. SQL을 실행했는지 확인해 주세요.");
   else if(/room_invites|invite_to_room|respond_room_invite|list_room_invites|list_private_rooms|delete_private_room/i.test(m))toast("비공개 채팅방·초대 기능 설정이 필요해요. 안내받은 SQL을 실행해 주세요.");
   else if(/ANON_PROFILE/.test(m))toast("가입한 계정만 프로필을 꾸밀 수 있어요.");
   else if(/BAD_AVATAR/.test(m))toast("사진을 저장하지 못했어요. 다시 올려 주세요.");
@@ -1398,7 +1404,7 @@ function fillPostBody(target,body){
 }
 async function loadPosts(){
   try{
-    let res=await sb.from("posts").select("id,title,body,author,created_at,images,views,pinned,pinned_at,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
+    let res=await sb.from("posts").select("id,title,body,author,created_at,images,views,pinned,pinned_at,tags,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);
     if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images,views,likes(count),comments(count)").order("created_at",{ascending:false}).limit(200);}
     if(res.error){console.warn(res.error);res=await sb.from("posts").select("id,title,body,author,created_at,images").order("created_at",{ascending:false}).limit(200);}
     const data=must(res);
@@ -1432,30 +1438,26 @@ function getRecRule(){
     views:Math.max(0,Number(r.views ?? DEFAULT_REC_RULE.views)||0)
   };
 }
-function getWeekStartMs(refDate=new Date()){
+function getRecommendationStartMs(period,refDate=new Date()){
   const d=new Date(refDate);
-  d.setHours(0,0,0,0);
-  const day=d.getDay(); // 0=일, 1=월 ... 6=토
-  const diffToMon=(day+6)%7;
-  d.setDate(d.getDate()-diffToMon);
+  d.setDate(d.getDate()-(period==="weekly"?7:30));
   return d.getTime();
 }
-function isThisWeek(ts){
-  if(!ts)return false;
+function isWithinRecommendationPeriod(ts,period="monthly"){
   const t=ms(ts);
-  if(!t)return false;
-  const weekStart=getWeekStartMs(new Date());
-  const weekEnd=weekStart+7*24*60*60*1000;
-  return t>=weekStart&&t<weekEnd;
+  return !!t&&t>=getRecommendationStartMs(period)&&t<=Date.now();
 }
-function getTodayRecommendedPosts(){
+function getRecommendedPosts(period="monthly"){
   const rule=getRecRule();
   const matches=p=>(p.likeN||0)>=rule.likes&&(p.cmtN||0)>=rule.comments&&(p.views||0)>=rule.views;
-  // 조회수 높은 순 (같으면 최신순)
   const sortByViews=(a,b)=>(b.views||0)-(a.views||0)||ms(b.created_at)-ms(a.created_at);
-  const weeklyHits=S.posts.filter(p=>isThisWeek(p.created_at)&&matches(p)).sort(sortByViews);
-  return {posts:weeklyHits.slice(0,5),isFallback:false,rule};
+  const hits=S.posts.filter(p=>!p.pinned&&isWithinRecommendationPeriod(p.created_at,period)&&matches(p)).sort(sortByViews);
+  return {posts:hits,rule,period};
 }
+function getTodayRecommendedPosts(){return getRecommendedPosts("weekly");}
+function postTagList(p){return Array.isArray(p.tags)?p.tags.filter(t=>typeof t==="string"&&t.trim()).slice(0,5):[];}
+function parsePostTags(value){return [...new Set(String(value||"").split(/[，,]/).map(t=>t.trim().replace(/^#/ ,"").slice(0,20)).filter(Boolean))].slice(0,5);}
+function renderPostTags(p){const tags=postTagList(p);return tags.length?h("span",{class:"post-tags"},...tags.map(t=>h("span",{class:"post-tag"},"#"+t))):null;}
 function getPostPreviewMedia(p){
   let firstImg=(Array.isArray(p.images)&&p.images[0])||null;
   const emojis=[];
@@ -1490,37 +1492,40 @@ function buildPostPreviewEl(p){
 function drawTodayRec(){
   const box=$("#todayrec");if(!box)return;
   if(!S.postsLoaded||!S.posts.length){box.replaceChildren();return;}
-  const {posts,rule}=getTodayRecommendedPosts();
-  const expanded=!!S.recExpanded;
-  const visible=posts.length?(expanded?posts:posts.slice(0,1)):[];
+  const period=S.recPeriod==="monthly"?"monthly":"weekly";
+  const {posts,rule}=getRecommendedPosts(period);
+  const visible=posts.slice(0,3);
   const makeItem=p=>{
     const {firstImg}=getPostPreviewMedia(p);
     return h("li",{},h("button",{class:"rec-item",onclick:()=>go("board",{name:"post",id:p.id})},
       h("span",{class:"rec-item-main"},
         h("span",{class:"rec-item-pt"},p.title),
-        h("span",{class:"rec-item-pm"},nameSpan(p.author),h("span",{},"추천 "+(p.likeN||0)),h("span",{},"댓글 "+(p.cmtN||0)),h("span",{},"조회 "+(p.views||0)))),
+        h("span",{class:"rec-item-pm"},nameSpan(p.author),h("span",{},"추천 "+(p.likeN||0)),h("span",{},"댓글 "+(p.cmtN||0)),h("span",{},"조회 "+(p.views||0))),
+        renderPostTags(p)),
       firstImg?h("img",{class:"rec-item-thumb",src:firstImg,alt:"미리보기",loading:"lazy",decoding:"async"}):null));
   };
+  const tabs=h("div",{class:"row",style:"gap:6px;margin:0 0 10px"},
+    ...[["weekly","주간 추천"],["monthly","월간 추천"]].map(([key,label])=>
+      h("button",{class:"btn"+(period===key?" primary":""),type:"button","aria-pressed":String(period===key),onclick:()=>{S.recPeriod=key;drawTodayRec();}},label)));
   let body;
   if(!posts.length){
-    body=h("p",{class:"hint",style:"margin:0"},"이번 주(월요일 시작) 기준을 충족한 추천 글이 아직 없어요. 매주 월요일에 초기화돼요.");
+    body=h("p",{class:"hint",style:"margin:0"},period==="weekly"?"최근 7일 이내에 기준을 모두 충족한 주간 추천 게시글이 아직 없어요.":"최근 30일 이내에 기준을 모두 충족한 월간 추천 게시글이 아직 없어요.");
   }else{
     const kids=[h("ul",{class:"rec-list"},...visible.map(makeItem))];
-    if(posts.length>1){
-      kids.push(h("button",{class:"link",type:"button",style:"margin-top:8px;font-size:13px",onclick:()=>{S.recExpanded=!S.recExpanded;drawTodayRec();}},
-        expanded?"접기 ▲":"더보기 ("+(posts.length-1)+"개) ▼"));
-    }
+    kids.push(h("button",{class:"link",type:"button",style:"margin-top:8px;font-size:13px",onclick:()=>go("board",{name:"recommended",period})},"추천 게시글 더보기 ("+posts.length+") ›"));
     body=h("div",{},...kids);
   }
-  box.replaceChildren(h("section",{class:"rec-box","aria-label":"주간 추천글"},
+  box.replaceChildren(h("section",{class:"rec-box","aria-label":"추천 게시글"},
     h("div",{class:"rec-head"},
-      h("span",{class:"rec-title"},"🔥 주간 추천글"),
-      h("span",{class:"rec-cond"},"조회수 1위 · 기준 추천 "+rule.likes+" · 댓글 "+rule.comments+" · 조회 "+rule.views)),
-    body));
+      h("span",{class:"rec-title"},"🔥 추천 게시글"),
+      h("span",{class:"rec-cond"},(period==="weekly"?"최근 7일":"최근 30일")+" · 추천 "+rule.likes+" · 댓글 "+rule.comments+" · 조회 "+rule.views)),
+    tabs,body));
   fillNames();
 }
 function viewBoard(main){
-  const bsearch=h("input",{type:"text",class:"bsearch",placeholder:"🔍 제목이나 글쓴이로 찾기",value:S.boardQ||"",enterkeyhint:"search","aria-label":"게시글 검색"});
+  const recommendedPage=S.view&&S.view.name==="recommended";
+  const recommendedPeriod=S.view&&S.view.period==="monthly"?"monthly":"weekly";
+  const bsearch=h("input",{type:"text",class:"bsearch",placeholder:"🔍 제목, 글쓴이, 태그로 찾기",value:S.boardQ||"",enterkeyhint:"search","aria-label":"게시글 검색"});
   bsearch.addEventListener("input",async()=>{S.boardQ=bsearch.value;await fillNamesFor(S.posts.map(p=>p.author));updatePostList();});
   const sorts=h("div",{class:"sorts",role:"group","aria-label":"정렬"});
   const drawSorts=()=>{
@@ -1550,29 +1555,46 @@ function viewBoard(main){
     h("span",{class:"meal-go"},"›")
   );
   const bannerRow=h("div",{class:"banner-row"},mealBanner,schedBanner);
-  main.append(h("div",{class:"head"},h("h1",{text:"게시판"}),h("button",{class:"btn primary",onclick:()=>go("board",{name:"write"})},"글쓰기")),
-    h("div",{id:"todayrec"}),
-    bannerRow,
+  const recPageTabs=h("div",{class:"row",style:"gap:6px;margin:0 0 10px"},
+    ...[["weekly","주간 추천"],["monthly","월간 추천"]].map(([key,label])=>
+      h("button",{class:"btn"+(recommendedPeriod===key?" primary":""),type:"button","aria-pressed":String(recommendedPeriod===key),onclick:()=>go("board",{name:"recommended",period:key})},label)));
+  const tagFilter=h("div",{class:"tag-filter",role:"group","aria-label":"태그별 게시글 필터"});
+  const drawTagFilter=()=>{
+    const all=[...new Set(S.posts.flatMap(p=>postTagList(p)))].sort((a,b)=>a.localeCompare(b,"ko"));
+    tagFilter.replaceChildren(...[["","전체"],...all.map(t=>[t,t])].map(([v,l])=>h("button",{class:"btn",type:"button","aria-pressed":String((S.boardTag||"")===v),onclick:()=>{S.boardTag=v;drawTagFilter();updatePostList();}},l==="전체"?l:"#"+l)));
+  };
+  tagFilter.id="boardtagfilter";
+  drawTagFilter();
+  S.refreshBoardTags=drawTagFilter;
+  main.append(h("div",{class:"head"},h("h1",{text:recommendedPage?(recommendedPeriod==="weekly"?"🔥 주간 추천 게시글":"🔥 월간 추천 게시글"):"게시판"}),
+      recommendedPage?h("button",{class:"btn",onclick:()=>go("board")},"게시판으로"):h("button",{class:"btn primary",onclick:()=>go("board",{name:"write"})},"글쓰기")),
+    recommendedPage?recPageTabs:null,
+    !recommendedPage?h("div",{id:"todayrec"}):null,
+    !recommendedPage?bannerRow:null,
     h("button",{class:"panel",style:"display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;margin:0 0 10px;padding:10px 14px;font:inherit;color:inherit",onclick:()=>showNews(true),"aria-label":"업데이트 내역 보기"},
       h("span",{class:"pin-tag",style:"margin:0"},"업데이트"),
       h("span",{style:"flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},NEWS[0].date+" · "+NEWS[0].title),
       h("span",{class:"hint",style:"margin:0;white-space:nowrap"},"전체 보기 ›")),
-    bsearch,sorts,h("ul",{class:"posts",id:"postlist"}));
+    bsearch,tagFilter,sorts,h("ul",{class:"posts",id:"postlist"}));
   updatePostList();
 }
 function updatePostList(){
   drawTodayRec();
+  if(S.refreshBoardTags)S.refreshBoardTags();
   const ul=$("#postlist");if(!ul)return;ul.replaceChildren();
   if(!S.postsLoaded){ul.append(h("li",{class:"empty"},"불러오는 중…"));return;}
   if(!S.posts.length){ul.append(h("li",{class:"empty"},"아직 글이 없어요. 첫 글을 써 보세요."));return;}
+  const recommendedPage=S.view&&S.view.name==="recommended";
   const mode=boardSort();
   const t=p=>ms(p.created_at);
   // 공지글은 정렬과 상관없이 항상 맨 위에
   const q=(S.boardQ||"").trim().toLowerCase();
-  const match=p=>!q||(p.title||"").toLowerCase().includes(q)||(S.names[p.author]||"").toLowerCase().includes(q);
-  const pins=S.posts.filter(p=>p.pinned&&match(p)).sort((a,b)=>ms(b.pinned_at||b.created_at)-ms(a.pinned_at||a.created_at));
-  const list=S.posts.filter(p=>!p.pinned&&match(p));
-  if(!pins.length&&!list.length){ul.append(h("li",{class:"empty"},"검색 결과가 없어요."));return;}
+  const selectedTag=S.boardTag||"";
+  const match=p=>(!q||(p.title||"").toLowerCase().includes(q)||(S.names[p.author]||"").toLowerCase().includes(q)||postTagList(p).some(t=>t.toLowerCase().includes(q)))&&(!selectedTag||postTagList(p).includes(selectedTag));
+  const recSet=recommendedPage?new Set(getRecommendedPosts(recommendedPeriod).posts.map(p=>p.id)):null;
+  const pins=recommendedPage?[]:S.posts.filter(p=>p.pinned&&match(p)).sort((a,b)=>ms(b.pinned_at||b.created_at)-ms(a.pinned_at||a.created_at));
+  const list=S.posts.filter(p=>!p.pinned&&match(p)&&(!recommendedPage||recSet.has(p.id)));
+  if(!pins.length&&!list.length){ul.append(h("li",{class:"empty"},recommendedPage?(recommendedPeriod==="weekly"?"최근 7일 기준을 충족한 주간 추천 게시글이 없어요.":"최근 30일 기준을 충족한 월간 추천 게시글이 없어요."):"검색 결과가 없어요."));return;}
   if(mode==="likes")list.sort((a,b)=>(b.likeN||0)-(a.likeN||0)||t(b)-t(a));
   else if(mode==="comments")list.sort((a,b)=>(b.cmtN||0)-(a.cmtN||0)||t(b)-t(a));
   for(const p of [...pins,...list]){
@@ -1580,7 +1602,7 @@ function updatePostList(){
     ul.append(h("li",{},h("button",{class:"post-row"+(p.pinned?" pinned":""),onclick:()=>go("board",{name:"post",id:p.id})},
       h("span",{class:"post-main"},
         h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(firstImg?"📷 ":"")+p.title),
-        h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0)))),
+        h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))),renderPostTags(p)),
       buildPostPreviewEl(p))));
   }
   fillNames();
@@ -1590,6 +1612,8 @@ function viewWrite(main,post=null){
   if(edit&&(!uid||post.author!==uid))return;
   const close=()=>edit?go("board",{name:"post",id:post.id}):go("board");
   const title=h("input",{type:"text",placeholder:"제목",maxlength:"100"});
+  const tagsInput=h("input",{type:"text",class:"tag-input",placeholder:"태그 입력 (쉼표로 구분, 최대 5개 · 예: 일상, 질문, 게임)",maxlength:"120","aria-label":"게시글 태그"});
+  if(edit)tagsInput.value=postTagList(post).join(", ");
   const editor=h("div",{class:"rich-editor",contenteditable:"true",role:"textbox","aria-multiline":"true","aria-label":"게시글 내용","data-placeholder":"여기에 글을 작성하세요. 사진과 이모티콘도 원하는 위치에 넣을 수 있어요."});
   const preview=h("div",{class:"rich-preview",hidden:true});
   const pdk="draft:post:"+uid+(edit?":edit:"+post.id:"");
@@ -1610,6 +1634,7 @@ function viewWrite(main,post=null){
     const d=JSON.parse(localStorage.getItem(pdk)||"null");
     if(d&&(d.t||d.html||d.b)){
       title.value=d.t||"";
+      tagsInput.value=d.tags||tagsInput.value;
       if(d.html)editor.innerHTML=cleanRichPostHTML(d.html);
       else if(d.b)editor.textContent=d.b;
       setTimeout(()=>toast("쓰던 글을 불러왔어요"),200);
@@ -1635,7 +1660,7 @@ function viewWrite(main,post=null){
   const saveDraftPost=()=>{
     try{
       if(title.value.trim()||editor.textContent.trim()||editor.querySelector("img"))
-        localStorage.setItem(pdk,JSON.stringify({t:title.value,html:editor.innerHTML}));
+        localStorage.setItem(pdk,JSON.stringify({t:title.value,html:editor.innerHTML,tags:tagsInput.value}));
       else localStorage.removeItem(pdk);
     }catch(e){}
   };
@@ -1655,7 +1680,7 @@ function viewWrite(main,post=null){
     const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
     savedRange=range.cloneRange();updateCount();saveDraftPost();
   };
-  title.addEventListener("input",saveDraftPost);
+  title.addEventListener("input",saveDraftPost);tagsInput.addEventListener("input",saveDraftPost);
   editor.addEventListener("input",()=>{saveCaret();updateCount();saveDraftPost();});
   // 외부 문서/웹페이지에서 복사한 내용과 클립보드 이미지 붙여넣기 지원
   editor.addEventListener("paste",async ev=>{
@@ -1785,12 +1810,12 @@ function viewWrite(main,post=null){
       const imageUrls=[...editor.querySelectorAll("img[data-dj-photo]")].map(img=>img.src).filter(src=>/^https:\/\//i.test(src)).slice(0,MAX_PHOTOS);
       if(edit){
         if(S.uid!==uid)throw new Error("로그인이 바뀌었어요. 다시 열어 주세요.");
-        const result=must(await sb.from("posts").update({title:t.slice(0,100),body:RICH_POST_PREFIX+cleanRichPostHTML(editor.innerHTML),images:imageUrls}).eq("id",post.id).eq("author",uid).select("id").maybeSingle());
+        const result=must(await sb.from("posts").update({title:t.slice(0,100),body:RICH_POST_PREFIX+cleanRichPostHTML(editor.innerHTML),images:imageUrls,tags:parsePostTags(tagsInput.value)}).eq("id",post.id).eq("author",uid).select("id").maybeSingle());
         if(!result)throw new Error("저장할 수 없어요. 글이 삭제됐거나 수정 권한이 없어요.");
         try{localStorage.removeItem(pdk);}catch(e){}
         toast("글을 수정했어요");loadPosts();if(main.contains(editor)&&S.uid===uid)close();return;
       }
-      const payload={title:t.slice(0,100),body,images:imageUrls};
+      const payload={title:t.slice(0,100),body,images:imageUrls,tags:parsePostTags(tagsInput.value)};
       const row=must(await sb.from("posts").insert(payload).select("id").single());
       try{localStorage.removeItem(pdk);}catch(e){}
       if(S.admin&&pinChk.checked){try{must(await sb.rpc("admin_pin_post",{p_post:row.id,p_pin:true}));}catch(e){handleErr(e);}}
@@ -1798,7 +1823,7 @@ function viewWrite(main,post=null){
     }catch(e){handleErr(e);}finally{saving=false;updateCount();}
   });
   main.append(h("div",{class:"head"},h("h1",{text:edit?"글 수정":"글쓰기"})),
-    h("div",{class:"write"},title,
+    h("div",{class:"write"},title,tagsInput,
       h("div",{class:"rich-toolbar"},boldBtn,italicBtn,quoteBtn,photoBtn,fileBtn,emojiBtn,previewBtn),
       editor,preview,count,emoPanel,
       h("p",{class:"hint"},"사진, 파일(최대 20MB), 이모티콘은 커서가 있는 위치에 삽입돼요. 사진은 최대 10장, 글은 최대 100,000자까지 작성할 수 있어요."),
@@ -1890,7 +1915,7 @@ function viewPost(main,id){
     if(pinBtn)pinBtn.addEventListener("click",async()=>{pinBtn.disabled=true;
       try{must(await sb.rpc("admin_pin_post",{p_post:id,p_pin:!post.pinned}));toast(post.pinned?"공지에서 내렸어요":"공지로 고정했어요");await loadPost();loadPosts();}
       catch(e){handleErr(e);pinBtn.disabled=false;}});
-    art.replaceChildren(post.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,h("h1",{},post.title),h("div",{class:"pm"},nameSpan(post.author,true),h("span",{},fmt(post.created_at)),h("span",{},"조회 "+(post.views||0))),
+    art.replaceChildren(post.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,h("h1",{},post.title),h("div",{class:"pm"},nameSpan(post.author,true),h("span",{},fmt(post.created_at)),h("span",{},"조회 "+(post.views||0))),renderPostTags(post),
       fillPostBody(h("div",{class:"body"}),post.body||""),
       !isRichPost(post.body)&&post.images&&post.images.length?h("div",{class:"imgs"},post.images.map(u=>photoLink(u))):null,
       rxBox,h("div",{class:"post-actions"},likeBtn,pinBtn,editBtn,del));
@@ -2241,7 +2266,7 @@ function viewAdmin(main){
     }catch(e){handleErr(e);}
     snPost.disabled=false;
   });
-  // 주간 추천글 기준 설정 (모두 충족)
+  // 주간·월간 추천은 기간만 구분하고 기준 수치는 공통으로 사용
   const curRule=getRecRule();
   const rrLikes=h("input",{type:"text",inputmode:"numeric",value:String(curRule.likes),placeholder:"추천 수","aria-label":"최소 추천 수",style:"max-width:90px"});
   const rrComments=h("input",{type:"text",inputmode:"numeric",value:String(curRule.comments),placeholder:"댓글 수","aria-label":"최소 댓글 수",style:"max-width:90px"});
@@ -2256,20 +2281,20 @@ function viewAdmin(main){
       must(await sb.rpc("admin_set_rec_rule",{p_likes:l,p_comments:c,p_views:v}));
       S.recRule={likes:l,comments:c,views:v};
       rrLikes.value=String(l);rrComments.value=String(c);rrViews.value=String(v);
-      toast("주간 추천글 기준을 저장했어요");
+      toast("추천 게시글 기준을 저장했어요");
       drawTodayRec();
     }catch(e){handleErr(e);}
     rrSave.disabled=false;
   });
 
   main.append(h("div",{class:"head"},h("h1",{text:"관리"})),
-    h("div",{class:"panel"},h("h2",{},"🔥 주간 추천글 기준 (모두 충족)"),
+    h("div",{class:"panel"},h("h2",{},"🔥 주간·월간 추천 공통 기준 (모두 충족)"),
       h("div",{class:"row",style:"align-items:center;flex-wrap:wrap"},
         h("span",{class:"hint",style:"margin:0"},"추천"),rrLikes,
         h("span",{class:"hint",style:"margin:0"},"댓글"),rrComments,
         h("span",{class:"hint",style:"margin:0"},"조회"),rrViews,
         rrSave),
-      h("p",{class:"hint"},"추천 수, 댓글 수, 조회수를 모두 충족한 글이 게시판 상단 '주간 추천글'에 노출돼요.")),
+      h("p",{class:"hint"},"추천 수, 댓글 수, 조회수를 모두 충족한 글이 주간(최근 7일) 또는 월간(최근 30일) 추천에 노출돼요. 기준 수치는 두 기간에 공통 적용돼요.")),
     h("div",{class:"panel"},h("h2",{},"📢 사이트 전체 공지"),snText,
       h("label",{class:"check"},snPush,"푸시 알림도 모두에게 보내기"),
       h("div",{class:"row",style:"margin-top:10px;flex-wrap:wrap"},snPost,snDown),
@@ -3053,9 +3078,11 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
+  {id:"2026-12-05-rec-periods",date:"12월 5일",title:"추천 게시글을 주간·월간으로 구분",items:["게시판 상단에서 주간 추천과 월간 추천을 나누어 볼 수 있어요.","주간 추천은 최근 7일, 월간 추천은 최근 30일 이내의 게시글을 대상으로 해요.","추천 게시글 더보기를 누르면 선택한 기간의 추천 게시글 목록으로 이동해요."]},
+  {id:"2026-12-05-tags-rec-month",date:"12월 5일",title:"게시글 태그 · 추천 게시글 기간 개편",items:["게시글 작성과 수정에서 최대 5개의 태그를 설정할 수 있어요.","게시판에서 태그를 눌러 같은 태그가 붙은 글만 모아 볼 수 있어요.","추천·댓글·조회수 기준을 모두 충족한 최근 1개월 이내의 글이 추천 게시글에 노출돼요.","추천 게시글 더보기를 누르면 추천 게시글 전용 목록으로 이동해요."]},
   {id:"2026-12-02-files-rec-thumb",date:"12월 2일",title:"파일 전송 · 주간 추천글 · 목록 미리보기 이미지 추가",items:[
     "채팅과 게시판에서 일반 파일(PDF, 문서, 압축파일 등 최대 20MB)을 주고받을 수 있어요.",
-    "게시판 상단에 추천·댓글·조회수 기준을 모두 충족한 글을 보여주는 '주간 추천글' 영역이 추가됐어요.",
+    "게시판 상단에 추천·댓글·조회수 기준을 모두 충족한 글을 보여주는 '추천 게시글' 영역이 추가됐어요.",
     "게시판 목록 오른쪽에 게시글의 첫 번째 첨부 이미지와 이모티콘 미리보기가 표시돼요."]},
   {id:"2026-12-01-activity-popup",date:"12월 1일",title:"관리자 활동 기록 팝업 개선",items:[
     "관리 화면에서 사람별 활동 기록을 누르면 별도의 팝업 창으로 열려요.",
