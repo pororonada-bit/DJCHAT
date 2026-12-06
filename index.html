@@ -1418,20 +1418,36 @@ async function loadPosts(){
     const data=must(res);
     for(const p of data){p.tags=Array.isArray(p.tags)?p.tags:[];p.views=Number(p.views)||0;p.pinned=!!p.pinned;p.likeN=0;p.cmtN=0;}
 
-    // 관계형 count 조회가 DB 관계 설정에 따라 실패하는 경우를 피하기 위해 post_id를 직접 집계해요.
-    const ids=new Set(data.map(p=>p.id));
+    // 추천·댓글 수는 Supabase 함수에서 안전하게 집계해요.
+    // 함수가 아직 설치되지 않은 경우에는 기존 테이블 조회 방식으로 다시 시도해요.
+    let metricsLoaded=false;
     try{
-      const rows=must(await sb.from("likes").select("post_id").limit(10000));
-      const counts=new Map();
-      for(const row of rows){if(ids.has(row.post_id))counts.set(row.post_id,(counts.get(row.post_id)||0)+1);}
-      for(const p of data)p.likeN=counts.get(p.id)||0;
-    }catch(e){console.warn("추천 수 집계 실패:",e);}
-    try{
-      const rows=must(await sb.from("comments").select("post_id").limit(10000));
-      const counts=new Map();
-      for(const row of rows){if(ids.has(row.post_id))counts.set(row.post_id,(counts.get(row.post_id)||0)+1);}
-      for(const p of data)p.cmtN=counts.get(p.id)||0;
-    }catch(e){console.warn("댓글 수 집계 실패:",e);}
+      const metrics=must(await sb.rpc("djchat_recommendation_metrics"));
+      const metricMap=new Map(metrics.map(row=>[String(row.post_id),row]));
+      for(const p of data){
+        const row=metricMap.get(String(p.id));
+        p.likeN=Number(row?.like_count)||0;
+        p.cmtN=Number(row?.comment_count)||0;
+      }
+      metricsLoaded=true;
+    }catch(e){
+      console.warn("추천 집계 함수 조회 실패:",e);
+    }
+    if(!metricsLoaded){
+      const ids=new Set(data.map(p=>String(p.id)));
+      try{
+        const rows=must(await sb.from("likes").select("post_id").limit(10000));
+        const counts=new Map();
+        for(const row of rows){const id=String(row.post_id);if(ids.has(id))counts.set(id,(counts.get(id)||0)+1);}
+        for(const p of data)p.likeN=counts.get(String(p.id))||0;
+      }catch(e){console.warn("추천 수 집계 실패:",e);}
+      try{
+        const rows=must(await sb.from("comments").select("post_id").limit(10000));
+        const counts=new Map();
+        for(const row of rows){const id=String(row.post_id);if(ids.has(id))counts.set(id,(counts.get(id)||0)+1);}
+        for(const p of data)p.cmtN=counts.get(String(p.id))||0;
+      }catch(e){console.warn("댓글 수 집계 실패:",e);}
+    }
 
     S.posts=data;S.postsLoaded=true;S.postsError=false;
     if(S.seenPosts){for(const p of data){if(!S.seenPosts.has(p.id)&&p.author!==S.uid){beep();toast("새 글: "+p.title);sysNotify("다정챗 새 글",p.title);break;}}}
