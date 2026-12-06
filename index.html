@@ -1433,11 +1433,14 @@ async function loadPosts(){
       for(const p of data)p.cmtN=counts.get(p.id)||0;
     }catch(e){console.warn("댓글 수 집계 실패:",e);}
 
-    S.posts=data;S.postsLoaded=true;
+    S.posts=data;S.postsLoaded=true;S.postsError=false;
     if(S.seenPosts){for(const p of data){if(!S.seenPosts.has(p.id)&&p.author!==S.uid){beep();toast("새 글: "+p.title);sysNotify("다정챗 새 글",p.title);break;}}}
     S.seenPosts=new Set(data.map(p=>p.id));
     updatePostList();loadPostRx();
-  }catch(e){console.warn(e);toast("게시글을 불러오지 못했어요. 잠시 후 새로고침해 주세요.");}
+  }catch(e){
+    console.warn(e);S.postsLoaded=true;S.postsError=true;S.posts=[];
+    updatePostList();toast("게시글을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+  }
 }
 async function loadPostRx(){
   if(S.postRxOff)return;
@@ -1473,10 +1476,13 @@ function isWithinRecommendationPeriod(ts,period="monthly"){
 }
 function getRecommendedPosts(period="monthly"){
   const rule=getRecRule();
+  const recent=S.posts.filter(p=>!p.pinned&&isWithinRecommendationPeriod(p.created_at,period));
   const matches=p=>(p.likeN||0)>=rule.likes&&(p.cmtN||0)>=rule.comments&&(p.views||0)>=rule.views;
-  const sortByViews=(a,b)=>(b.views||0)-(a.views||0)||ms(b.created_at)-ms(a.created_at);
-  const hits=S.posts.filter(p=>!p.pinned&&isWithinRecommendationPeriod(p.created_at,period)&&matches(p)).sort(sortByViews);
-  return {posts:hits,rule,period};
+  const sortByEngagement=(a,b)=>((b.likeN||0)*3+(b.cmtN||0)*2+(b.views||0)*0.05)-((a.likeN||0)*3+(a.cmtN||0)*2+(a.views||0)*0.05)||ms(b.created_at)-ms(a.created_at);
+  const qualified=recent.filter(matches).sort(sortByEngagement);
+  // 기준을 만족하는 글이 하나도 없으면 빈 화면 대신 기간 내 반응이 좋은 글을 보여 줍니다.
+  const fallback=!qualified.length&&recent.length>0;
+  return {posts:fallback?recent.sort(sortByEngagement):qualified,rule,period,fallback};
 }
 function getTodayRecommendedPosts(){return getRecommendedPosts("weekly");}
 function postTagList(p){return Array.isArray(p.tags)?p.tags.filter(t=>typeof t==="string"&&t.trim()).slice(0,5):[];}
@@ -1542,7 +1548,7 @@ function drawTodayRec(){
   box.replaceChildren(h("section",{class:"rec-box","aria-label":"추천 게시글"},
     h("div",{class:"rec-head"},
       h("span",{class:"rec-title"},"🔥 추천 게시글"),
-      h("span",{class:"rec-cond"},(period==="weekly"?"최근 7일":"최근 30일")+" · 추천 "+rule.likes+" · 댓글 "+rule.comments+" · 조회 "+rule.views)),
+      h("span",{class:"rec-cond"},posts.length?(period==="weekly"?"최근 7일":"최근 30일")+(getRecommendedPosts(period).fallback?" · 반응순":" · 추천 게시글"):"추천 게시글 없음")),
     tabs,body));
   fillNames();
 }
@@ -1595,30 +1601,37 @@ function viewBoard(main){
     recommendedPage?recPageTabs:null,
     !recommendedPage?h("div",{id:"todayrec"}):null,
     !recommendedPage?bannerRow:null,
-    h("button",{class:"panel",style:"display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;margin:0 0 10px;padding:10px 14px;font:inherit;color:inherit",onclick:()=>showNews(true),"aria-label":"업데이트 내역 보기"},
+    !recommendedPage?h("button",{class:"panel",style:"display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;margin:0 0 10px;padding:10px 14px;font:inherit;color:inherit",onclick:()=>showNews(true),"aria-label":"업데이트 내역 보기"},
       h("span",{class:"pin-tag",style:"margin:0"},"업데이트"),
       h("span",{style:"flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},NEWS[0].date+" · "+NEWS[0].title),
-      h("span",{class:"hint",style:"margin:0;white-space:nowrap"},"전체 보기 ›")),
-    bsearch,tagFilter,sorts,h("ul",{class:"posts",id:"postlist"}));
+      h("span",{class:"hint",style:"margin:0;white-space:nowrap"},"전체 보기 ›")):null,
+    !recommendedPage?bsearch:null,!recommendedPage?tagFilter:null,!recommendedPage?sorts:null,
+    h("ul",{class:"posts",id:"postlist"}));
   updatePostList();
 }
 function updatePostList(){
   drawTodayRec();
-  if(S.refreshBoardTags)S.refreshBoardTags();
+  if(S.refreshBoardTags&&!(S.view&&S.view.name==="recommended"))S.refreshBoardTags();
   const ul=$("#postlist");if(!ul)return;ul.replaceChildren();
-  if(!S.postsLoaded){ul.append(h("li",{class:"empty"},"불러오는 중…"));return;}
+  if(!S.postsLoaded){ul.append(h("li",{class:"empty"},"게시글을 불러오는 중…"));return;}
+  if(S.postsError){ul.append(h("li",{class:"empty"},"게시글을 불러오지 못했어요. 새로고침하거나 잠시 후 다시 시도해 주세요."));return;}
   if(!S.posts.length){ul.append(h("li",{class:"empty"},"아직 글이 없어요. 첫 글을 써 보세요."));return;}
   const recommendedPage=S.view&&S.view.name==="recommended";
   const mode=boardSort();
+  if(recommendedPage){
+    const info=getRecommendedPosts(recommendedPeriod);
+    if(info.fallback)ul.append(h("li",{class:"hint",style:"list-style:none;padding:10px 16px"}, "추천 기준을 충족한 글이 없어 기간 내 반응이 좋은 글부터 보여 줘요."));
+  }
   const t=p=>ms(p.created_at);
   // 공지글은 정렬과 상관없이 항상 맨 위에
   const q=(S.boardQ||"").trim().toLowerCase();
   const selectedTag=S.boardTag||"";
-  const match=p=>(!q||(p.title||"").toLowerCase().includes(q)||(S.names[p.author]||"").toLowerCase().includes(q)||postTagList(p).some(t=>t.toLowerCase().includes(q)))&&(!selectedTag||postTagList(p).includes(selectedTag));
-  const recSet=recommendedPage?new Set(getRecommendedPosts(recommendedPeriod).posts.map(p=>p.id)):null;
+  const match=p=>recommendedPage||((!q||(p.title||"").toLowerCase().includes(q)||(S.names[p.author]||"").toLowerCase().includes(q)||postTagList(p).some(t=>t.toLowerCase().includes(q)))&&(!selectedTag||postTagList(p).includes(selectedTag)));
+  const recInfo=recommendedPage?getRecommendedPosts(recommendedPeriod):null;
+  const recSet=recInfo?new Set(recInfo.posts.map(p=>p.id)):null;
   const pins=recommendedPage?[]:S.posts.filter(p=>p.pinned&&match(p)).sort((a,b)=>ms(b.pinned_at||b.created_at)-ms(a.pinned_at||a.created_at));
   const list=S.posts.filter(p=>!p.pinned&&match(p)&&(!recommendedPage||recSet.has(p.id)));
-  if(!pins.length&&!list.length){ul.append(h("li",{class:"empty"},recommendedPage?(recommendedPeriod==="weekly"?"최근 7일 기준을 충족한 주간 추천 게시글이 없어요.":"최근 30일 기준을 충족한 월간 추천 게시글이 없어요."):"검색 결과가 없어요."));return;}
+  if(!pins.length&&!list.length){ul.append(h("li",{class:"empty"},recommendedPage?(recommendedPeriod==="weekly"?"최근 7일 동안 작성된 추천 게시글이 아직 없어요.":"최근 30일 동안 작성된 추천 게시글이 아직 없어요."):"검색 결과가 없어요."));return;}
   if(mode==="likes")list.sort((a,b)=>(b.likeN||0)-(a.likeN||0)||t(b)-t(a));
   else if(mode==="comments")list.sort((a,b)=>(b.cmtN||0)-(a.cmtN||0)||t(b)-t(a));
   for(const p of [...pins,...list]){
