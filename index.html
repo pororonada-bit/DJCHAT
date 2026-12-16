@@ -520,6 +520,20 @@ button.rd:hover{text-decoration-color:currentColor}
 .pcard .pc-code{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:14px}
 .pcard .pc-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
 .pf-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+/* 출석 통계 압축 레이아웃 */
+.attendance-heading{font-size:14px;margin:14px 0 8px}
+.attendance-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.attendance-day{min-width:0;text-align:center;background:var(--chip);border:1px solid var(--line);border-radius:9px;padding:8px 3px}
+.attendance-date{display:block;font-size:11px;color:var(--muted);white-space:nowrap}
+.attendance-count{display:block;font-size:14px;margin-top:4px}
+.attendance-more{display:block;margin:9px auto 2px;font-size:12px;padding:6px 12px}
+.attendance-user-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.attendance-user-details>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);list-style:none}
+.attendance-user-details>summary::-webkit-details-marker{display:none}
+.attendance-user-details>summary::after{content:"＋";float:right}
+.attendance-user-details[open]>summary::after{content:"−"}
+.attendance-user-details .ulist{margin-top:8px;max-height:280px;overflow:auto}
+@media(max-width:520px){.attendance-days{grid-template-columns:repeat(4,minmax(0,1fr))}.attendance-day{padding:7px 2px}}
 /* 관리자 화면 정리 */
 .admin-page-head{align-items:center;margin-bottom:10px}
 .admin-page-note{font-size:12px;color:var(--muted);background:var(--chip);padding:4px 9px;border-radius:999px}
@@ -2252,8 +2266,10 @@ async function loadPublic(){
 /* ---------- 관리 ---------- */
 function viewAdmin(main){
   const attendanceSummary=h("div",{class:"row",style:"gap:8px;flex-wrap:wrap"});
-  const attendanceDaily=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
+  const attendanceDaily=h("div",{class:"attendance-days"},h("div",{class:"empty"},"불러오는 중…"));
   const attendanceUsers=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
+  const attendanceMore=h("button",{class:"btn attendance-more",type:"button"},"지난 날짜 더보기");
+  let showAllAttendance=false;
   const attendanceRefresh=h("button",{class:"btn"},"새로고침");
   const loadAttendanceStats=async()=>{
     attendanceRefresh.disabled=true;
@@ -2267,18 +2283,27 @@ function viewAdmin(main){
         h("div",{class:"panel",style:"margin:0;flex:1;min-width:105px"},h("div",{class:"hint"},"출석 사용자"),h("strong",{style:"font-size:24px"},(Number(stats.user_count)||0)+"명"))
       );
       const daily=Array.isArray(stats.daily)?stats.daily:[];
-      attendanceDaily.replaceChildren(...(daily.length?daily.map(d=>h("li",{},h("span",{class:"fn"},String(d.day||"").slice(5).replace("-","/") ),h("strong",{},(Number(d.count)||0)+"명"))):[h("li",{class:"empty"},"출석 기록이 없어요.")]));
+      const visibleDays=showAllAttendance?daily:daily.slice(-7);
+      attendanceDaily.replaceChildren(...(visibleDays.length?visibleDays.map(d=>{
+        const raw=String(d.day||"");
+        const date=raw.slice(5,10).replace("-","/");
+        return h("div",{class:"attendance-day"},h("span",{class:"attendance-date"},date),h("strong",{class:"attendance-count"},(Number(d.count)||0)+"명"));
+      }):[h("div",{class:"empty"},"출석 기록이 없어요.")]));
+      attendanceMore.hidden=daily.length<=7;
+      attendanceMore.textContent=showAllAttendance?"접기":"지난 날짜 더보기 ("+Math.max(0,daily.length-7)+"일)";
       const people=Array.isArray(stats.users)?stats.users:[];
       attendanceUsers.replaceChildren(...(people.length?people.map((u,i)=>h("li",{},h("span",{class:"fn"},(i+1)+". "+(u.name||"이름 없음"),h("span",{class:"sub"},"최근 출석: "+(u.last_date||"기록 없음"))),h("strong",{},(Number(u.total_days)||0)+"회"))):[h("li",{class:"empty"},"출석 기록이 없어요.")]));
     }catch(e){
       console.warn("attendance stats",e);
       attendanceSummary.replaceChildren(h("p",{class:"hint"},"출석 통계를 불러오지 못했어요. 아래 출석체크 SQL을 Supabase에서 먼저 실행해 주세요."));
-      attendanceDaily.replaceChildren(h("li",{class:"empty"},"통계 설정이 필요해요."));
+      attendanceDaily.replaceChildren(h("div",{class:"empty"},"통계 설정이 필요해요."));
+      attendanceMore.hidden=true;
       attendanceUsers.replaceChildren(h("li",{class:"empty"},"통계 설정이 필요해요."));
     }
     attendanceRefresh.disabled=false;
   };
   attendanceRefresh.addEventListener("click",loadAttendanceStats);
+  attendanceMore.addEventListener("click",()=>{showAllAttendance=!showAllAttendance;loadAttendanceStats();});
   const search=h("input",{type:"text",placeholder:"닉네임 또는 친구 코드로 찾기"});
   const ul=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
   const rl=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
@@ -2327,9 +2352,15 @@ function viewAdmin(main){
       const disp=u.name||"…";
       const btn=u.admin?null:h("button",{class:u.banned?"btn":"btn danger"},u.banned?"차단 해제":"차단");
       if(btn)btn.addEventListener("click",async()=>{
+        const nextBan=!u.banned;
+        const reason=nextBan?prompt(disp+"님을 차단하는 사유를 입력해 주세요. 이 내용은 사용자에게 안내돼요."):null;
+        if(nextBan&&reason===null)return;
+        if(nextBan&&!reason.trim()){toast("차단 사유를 입력해 주세요.");return;}
         btn.disabled=true;
-        try{must(await sb.rpc("admin_set_ban",{p_user:u.id,p_ban:!u.banned}));u.banned=!u.banned;toast(u.banned?disp+"님을 차단했어요":disp+"님 차단을 풀었어요");drawUsers();}
-        catch(e){handleErr(e);btn.disabled=false;}
+        try{
+          must(await sb.rpc("admin_set_ban_with_reason",{p_user:u.id,p_ban:nextBan,p_reason:nextBan?reason.trim().slice(0,500):null}));
+          u.banned=nextBan;toast(u.banned?disp+"님을 차단하고 사유를 전달했어요":disp+"님 차단을 풀었어요");drawUsers();
+        }catch(e){handleErr(e);btn.disabled=false;}
       });
       const activityBtn=h("button",{class:"btn"},"활동 기록");
       activityBtn.addEventListener("click",()=>showActivity(u));
@@ -2429,10 +2460,10 @@ function viewAdmin(main){
     h("details",{class:"panel admin-section",open:true},
       h("summary",{},"📅 출석 통계"),
       h("div",{class:"admin-section-body"},
-        h("div",{class:"head",style:"margin:8px 0"},h("span",{class:"hint"},"최근 30일과 사용자별 출석 현황"),attendanceRefresh),
+        h("div",{class:"head attendance-tools",style:"margin:4px 0 10px"},h("span",{class:"hint"},"출석 현황 요약"),attendanceRefresh),
         attendanceSummary,
-        h("h2",{style:"margin-top:16px"},"최근 30일 출석"),attendanceDaily,
-        h("h2",{style:"margin-top:16px"},"사용자별 누적 출석"),attendanceUsers)),
+        h("h2",{class:"attendance-heading"},"최근 7일 출석"),attendanceDaily,attendanceMore,
+        h("details",{class:"attendance-user-details"},h("summary",{},"사용자별 누적 출석 보기"),attendanceUsers))),
     h("details",{class:"panel admin-section"},
       h("summary",{},"🔥 주간·월간 추천 기준"),
       h("div",{class:"admin-section-body"},
@@ -3239,6 +3270,7 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
+  {id:"2026-12-16-admin-update",date:"12월 16일",title:"관리자 기능 및 이용 안내 개선",items:["관리자 화면을 항목별로 정리하고 출석 통계는 최근 7일을 먼저 보여주도록 간결하게 바꿨어요.","사용자별 활동 기록에 게시판 댓글과 댓글이 작성된 게시글 제목이 표시돼요.","사용자를 차단할 때 사유를 입력할 수 있고, 차단된 사용자가 접속하면 차단 사유 안내가 표시돼요.","매일 자동 출석체크와 관리자 출석 통계를 추가했어요."]},
   {id:"2026-12-16-attendance",date:"12월 16일",title:"매일 출석체크 기능 추가",items:["로그인하고 접속하면 하루에 한 번 자동으로 출석체크돼요.","관리자 탭에서 오늘 출석 인원, 최근 30일 출석 통계, 사용자별 누적 출석 횟수를 확인할 수 있어요."]},
   {id:"2026-12-07-convenience",date:"12월 7일",title:"게시글 저장 · 임시글 관리",items:["게시글을 북마크로 저장하고 게시판에서 모아 볼 수 있어요.","글쓰기 화면에서 자동 저장된 임시글을 불러오거나 삭제할 수 있어요."]},
   {id:"2026-12-05-rec-periods",date:"12월 5일",title:"주간·월간 추천 게시글 개선",items:["주간 추천은 최근 7일, 월간 추천은 최근 30일 이내의 게시글을 대상으로 해요.","게시판 첫 화면의 추천 게시글 영역에 최대 3개까지 표시돼요.","추천 수와 댓글 수를 게시글 데이터와 별도로 집계해 추천 목록이 정상적으로 표시되도록 개선했어요."]},
@@ -3568,12 +3600,14 @@ async function onSession(session){
   try{
     let p=null;
     for(let i=0;i<3&&!p;i++){
-      let r=await sb.from("profiles").select("id,name,code,bio,avatar_url").eq("id",S.uid).maybeSingle();
+      let r=await sb.from("profiles").select("id,name,code,bio,avatar_url,ban_reason").eq("id",S.uid).maybeSingle();
+      if(r.error)r=await sb.from("profiles").select("id,name,code,bio,avatar_url").eq("id",S.uid).maybeSingle();
       if(r.error)r=await sb.from("profiles").select("id,name,code").eq("id",S.uid).maybeSingle();
       p=r.data;if(!p)await new Promise(ok=>setTimeout(ok,600));
     }
     if(!p){toast("프로필을 찾지 못했어요. 데이터베이스 설정(setup.sql)을 실행했는지 확인해 주세요.");S.started=false;await sb.auth.signOut();return;}
     S.me={name:p.name,code:p.code};S.names[S.uid]=p.name;S.avatar[S.uid]=p.avatar_url||null;S.bio[S.uid]=p.bio||null;S.code[S.uid]=p.code;
+    if(p.ban_reason){alert("다정챗 이용 제한 안내\n\n관리자가 다음 사유로 계정을 차단했어요.\n\n사유: "+p.ban_reason); }
     S.isAdmin=false;S.isSuper=false;try{const {data}=await sb.rpc("is_admin");S.isAdmin=data===true;}catch(e){}
     if(S.isAdmin){try{const {data}=await sb.rpc("is_super");S.isSuper=data===true;}catch(e){}}
     S.supers={};try{const r=await sb.rpc("super_ids");(r.data||[]).forEach(x=>{S.supers[x.uid]=true;});}catch(e){}
