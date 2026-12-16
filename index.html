@@ -520,6 +520,39 @@ button.rd:hover{text-decoration-color:currentColor}
 .pcard .pc-code{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:14px}
 .pcard .pc-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px}
 .pf-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+/* 관리자 화면 정리 */
+.admin-page-head{align-items:center;margin-bottom:10px}
+.admin-page-note{font-size:12px;color:var(--muted);background:var(--chip);padding:4px 9px;border-radius:999px}
+.admin-intro{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.admin-intro strong{font-size:14px}
+.admin-intro p{font-size:13px;color:var(--muted);margin:3px 0 0}
+.admin-section{padding:0;overflow:hidden}
+.admin-section>summary{cursor:pointer;list-style:none;padding:15px 16px;font-weight:700;display:flex;align-items:center;gap:8px}
+.admin-section>summary::-webkit-details-marker{display:none}
+.admin-section>summary::after{content:"＋";margin-left:auto;color:var(--muted);font-weight:400}
+.admin-section[open]>summary::after{content:"−"}
+.admin-section[open]>summary{border-bottom:1px solid var(--line)}
+.admin-section-body{padding:12px 14px 15px}
+.admin-section-body>h2{margin:14px 0 6px}
+.admin-rule-row{align-items:center;flex-wrap:wrap;gap:8px}
+.admin-rule-row label{font-size:13px;color:var(--muted)}
+.admin-rule-row input{width:72px;max-width:72px}
+.admin-users .ulist li{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 4px}
+.admin-users .ulist .fn{min-width:0}
+.admin-users .ulist .row{display:flex;flex-wrap:wrap;gap:6px}
+.admin-users .ulist .row .btn{padding:6px 10px;font-size:13px}
+.admin-footnote{font-size:12px;color:var(--muted);padding:2px 4px 16px;margin:0}
+.activity-modal .activity-item{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:7px 0;padding:11px 12px!important}
+.activity-item-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.activity-kind{font-weight:700;font-size:14px}
+.activity-post-title{display:block;font-size:12px;color:var(--muted);margin-top:5px}
+.activity-modal .activity-content{font-size:14px;background:var(--bg);border-radius:8px;padding:9px 10px;margin:8px 0 0}
+@media(max-width:560px){
+  .admin-section-body{padding:10px 12px 13px}
+  .admin-rule-row{gap:6px}
+  .admin-rule-row input{width:60px;max-width:60px;padding:8px}
+  .activity-modal{padding:18px 14px 14px}
+}
 /* 관리자 활동 기록 팝업 */
 .activity-back{z-index:55}
 .activity-modal{width:min(620px,100%);max-height:min(82dvh,760px);display:flex;flex-direction:column;padding:22px 20px 18px}
@@ -1878,7 +1911,16 @@ function viewWrite(main,post=null){
     draftPanel.hidden=!draftPanel.hidden;
     if(!draftPanel.hidden){
       const entries=keys.map(k=>{let d=null;try{d=JSON.parse(localStorage.getItem(k)||"null");}catch(e){}return {k,d};}).filter(x=>x.d&&(x.d.t||x.d.html||x.d.b));
-      draftPanel.replaceChildren(h("h3",{},"저장된 임시글"),...(entries.length?entries.map(({k,d})=>h("div",{class:"row",style:"justify-content:space-between;gap:8px;margin:6px 0"},h("button",{class:"link",style:"text-align:left;min-width:0",onclick:()=>{title.value=d.t||"";tagsInput.value=d.tags||"";editor.innerHTML=d.html?cleanRichPostHTML(d.html):(d.b||"");updateCount();draftPanel.hidden=true;toast("임시글을 불러왔어요");}},(d.t||"제목 없는 글")+(k.includes(":edit:")?" (수정 중)":"")),h("button",{class:"btn danger",onclick:()=>{try{localStorage.removeItem(k);}catch(e){}draftListBtn.click();toast("임시글을 삭제했어요");}},"삭제"))):[h("p",{class:"hint"},"저장된 임시글이 없어요.")])));
+      draftPanel.replaceChildren(
+        h("h3",{},"저장된 임시글"),
+        ...(entries.length
+          ? entries.map(({k,d})=>h("div",{class:"row",style:"justify-content:space-between;gap:8px;margin:6px 0"},
+              h("button",{class:"link",style:"text-align:left;min-width:0",onclick:()=>{title.value=d.t||"";tagsInput.value=d.tags||"";editor.innerHTML=d.html?cleanRichPostHTML(d.html):(d.b||"");updateCount();draftPanel.hidden=true;toast("임시글을 불러왔어요");}},(d.t||"제목 없는 글")+(k.includes(":edit:")?" (수정 중)":"")),
+              h("button",{class:"btn danger",onclick:()=>{try{localStorage.removeItem(k);}catch(e){}draftListBtn.click();toast("임시글을 삭제했어요");}},"삭제")
+            ))
+          : [h("p",{class:"hint"},"저장된 임시글이 없어요.")]
+        )
+      );
     }
   }},"🗂 임시저장 목록");
   main.append(h("div",{class:"head"},h("h1",{text:edit?"글 수정":"글쓰기"})),
@@ -2262,10 +2304,16 @@ function viewAdmin(main){
     try{
       const rows=must(await sb.rpc("admin_user_activity",{p_user:u.id,p_limit:200}));
       if(!rows.length){activityList.replaceChildren(h("li",{class:"empty"},"확인할 활동 기록이 없어요."));return;}
-      activityList.replaceChildren(...rows.map(r=>h("li",{},
-        h("span",{class:"fn"},r.kind==="post"?"📝 게시글":"💬 "+(r.room_name||"채팅 메시지")),
-        h("span",{class:"sub"},new Date(r.created_at).toLocaleString("ko-KR")),
-        h("p",{class:"activity-content"},r.content||"(내용 없음)"))));
+      activityList.replaceChildren(...rows.map(r=>{
+        const kindLabel=r.kind==="post"?"📝 게시글":r.kind==="comment"?"💭 게시판 댓글":"💬 "+(r.room_name||"채팅 메시지");
+        const meta=r.kind==="comment"?"게시글: "+(r.room_name||"제목 없음"):r.kind==="post"?"게시글 작성":"채팅 메시지";
+        return h("li",{class:"activity-item"},
+          h("div",{class:"activity-item-head"},
+            h("span",{class:"activity-kind"},kindLabel),
+            h("span",{class:"sub"},new Date(r.created_at).toLocaleString("ko-KR"))),
+          r.kind==="comment"?h("span",{class:"activity-post-title"},meta):null,
+          h("p",{class:"activity-content"},r.content||"(내용 없음)"));
+      }));
     }catch(e){
       console.warn("admin activity",e);
       activityList.replaceChildren(h("li",{class:"empty"},"활동 기록을 불러오지 못했어요. 관리자 활동 기록 SQL과 서버 권한 설정을 확인해 주세요."));
@@ -2375,26 +2423,45 @@ function viewAdmin(main){
     rrSave.disabled=false;
   });
 
-  main.append(h("div",{class:"head"},h("h1",{text:"관리"})),
-    h("div",{class:"panel"},h("div",{class:"head",style:"margin-bottom:8px"},h("h2",{},"📅 출석 통계"),attendanceRefresh),
-      attendanceSummary,
-      h("h2",{style:"margin-top:14px"},"최근 30일 출석"),attendanceDaily,
-      h("h2",{style:"margin-top:14px"},"사용자별 누적 출석"),attendanceUsers),
-    h("div",{class:"panel"},h("h2",{},"🔥 주간·월간 추천 공통 기준 (모두 충족)"),
-      h("div",{class:"row",style:"align-items:center;flex-wrap:wrap"},
-        h("span",{class:"hint",style:"margin:0"},"추천"),rrLikes,
-        h("span",{class:"hint",style:"margin:0"},"댓글"),rrComments,
-        h("span",{class:"hint",style:"margin:0"},"조회"),rrViews,
-        rrSave),
-      h("p",{class:"hint"},"추천 수, 댓글 수, 조회수를 모두 충족한 글이 주간(최근 7일) 또는 월간(최근 30일) 추천에 노출돼요. 기준 수치는 두 기간에 공통 적용돼요.")),
-    h("div",{class:"panel"},h("h2",{},"📢 사이트 전체 공지"),snText,
-      h("label",{class:"check"},snPush,"푸시 알림도 모두에게 보내기"),
-      h("div",{class:"row",style:"margin-top:10px;flex-wrap:wrap"},snPost,snDown),
-      h("p",{class:"hint"},"올린 공지는 모든 사람 화면 맨 위에 떠요. 각자 ×로 닫을 수 있고, 새 공지를 올리면 다시 보여요.")),
-    h("div",{class:"panel"},h("p",{class:"hint",style:"margin:0"},"관리자는 게시글과 채팅 기록을 관리 목적으로 열람할 수 있으며, 열람 내역은 서버에 기록돼요. 관리자는 모든 글, 댓글, 이모티콘을 지울 수 있고, 들어가 있는 방의 메시지도 지울 수 있어요. 차단된 사람은 글쓰기, 댓글, 메시지, 방 만들기를 못 해요.")),
-    h("div",{class:"panel"},h("h2",{},"사람"),search,h("div",{style:"margin-top:8px"},ul)),
+  main.append(
+    h("div",{class:"head admin-page-head"},h("h1",{text:"관리"}),h("span",{class:"admin-page-note"},"운영 도구")),
+    h("div",{class:"admin-intro"},h("strong",{},"관리자 전용 공간"),h("p",{},"출석 현황, 게시판 운영, 사용자와 채팅방을 한곳에서 관리할 수 있어요.")),
+    h("details",{class:"panel admin-section",open:true},
+      h("summary",{},"📅 출석 통계"),
+      h("div",{class:"admin-section-body"},
+        h("div",{class:"head",style:"margin:8px 0"},h("span",{class:"hint"},"최근 30일과 사용자별 출석 현황"),attendanceRefresh),
+        attendanceSummary,
+        h("h2",{style:"margin-top:16px"},"최근 30일 출석"),attendanceDaily,
+        h("h2",{style:"margin-top:16px"},"사용자별 누적 출석"),attendanceUsers)),
+    h("details",{class:"panel admin-section"},
+      h("summary",{},"🔥 주간·월간 추천 기준"),
+      h("div",{class:"admin-section-body"},
+        h("p",{class:"hint"},"아래 기준을 모두 충족한 글이 추천 게시글에 노출돼요."),
+        h("div",{class:"row admin-rule-row"},
+          h("label",{},"추천"),rrLikes,
+          h("label",{},"댓글"),rrComments,
+          h("label",{},"조회"),rrViews,
+          rrSave),
+        h("p",{class:"hint"},"주간은 최근 7일, 월간은 최근 30일 기준이며 수치는 공통으로 적용돼요."))),
+    h("details",{class:"panel admin-section"},
+      h("summary",{},"📢 사이트 전체 공지"),
+      h("div",{class:"admin-section-body"},
+        snText,
+        h("label",{class:"check"},snPush,"푸시 알림도 모두에게 보내기"),
+        h("div",{class:"row",style:"margin-top:10px;flex-wrap:wrap"},snPost,snDown),
+        h("p",{class:"hint"},"공지는 모든 사람 화면 위쪽에 표시돼요."))),
+    h("details",{class:"panel admin-section admin-users",open:true},
+      h("summary",{},"👥 사용자 관리"),
+      h("div",{class:"admin-section-body"},
+        search,
+        h("p",{class:"hint"},"활동 기록에서는 게시글, 게시판 댓글, 채팅 메시지를 확인할 수 있어요."),
+        h("div",{style:"margin-top:8px"},ul))),
     activityPanel,
-    h("div",{class:"panel"},h("h2",{},"채팅방 (1:1 채팅 제외)"),rl));
+    h("details",{class:"panel admin-section"},
+      h("summary",{},"💬 채팅방 관리"),
+      h("div",{class:"admin-section-body"},rl)),
+    h("p",{class:"admin-footnote"},"관리 기록 열람은 서버에 저장돼요. 관리자 권한으로 게시글, 댓글, 이모티콘과 채팅방 메시지를 관리할 수 있어요.")
+  );
   loadUsers();loadAllRooms();loadAttendanceStats();
 }
 async function fillNamesFor(ids){const need=ids.filter(i=>!(i in S.names));if(!need.length)return;try{await fetchProfiles(need);}catch(e){}}
