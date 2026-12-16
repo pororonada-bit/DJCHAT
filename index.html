@@ -579,6 +579,12 @@ button.rd:hover{text-decoration-color:currentColor}
 .activity-modal .activity-scroll .sub{margin-top:2px}
 .activity-modal .activity-content{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;line-height:1.65}
 .activity-modal .activity-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.notice-count{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;border-radius:20px;background:#e5484d;color:#fff;font-size:10px;position:absolute;top:0;right:0}
+#commentNotices{position:relative}
+.notice-back{position:fixed;inset:0;z-index:80;background:#0009;display:flex;align-items:flex-start;justify-content:center;padding:76px 12px 12px}
+.notice-panel{width:min(460px,100%);max-height:min(75dvh,620px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 12px 40px #0008}
+.notice-item{display:block;width:100%;text-align:left;padding:12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit}
+.notice-item.unread{background:var(--soft);font-weight:700}.notice-item small{display:block;color:var(--muted);font-weight:400;margin-top:4px}
 
 </style>
 </head>
@@ -588,6 +594,7 @@ button.rd:hover{text-decoration-color:currentColor}
     <p class="logo">다정챗</p>
     <nav id="nav"></nav>
     <button class="sound" id="refresh" title="새로고침" aria-label="새로고침">↻</button>
+    <button class="sound" id="commentNotices" title="댓글 알림" aria-label="댓글 알림">🔔<span id="commentNoticeCount" class="notice-count" hidden>0</span></button>
     <button class="sound" id="sound" title="알림음 켜기/끄기" aria-label="알림음">🔔</button>
   </div>
 </header>
@@ -627,7 +634,7 @@ const debounce=(fn,ms=200)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout((
 const S={uid:null,me:null,tab:"board",view:{name:"list"},
   posts:[],postsLoaded:false,seenPosts:null,
   rooms:{},privRooms:{},dmOther:{},roomsLoaded:false,roomsFirst:true,invites:[],invLoaded:false,lr:{},
-  friends:[],incoming:[],seenIncoming:null,names:{},
+  friends:[],incoming:[],seenIncoming:null,names:{},notices:[],noticePoll:null,
   cur:{channels:[]},gch:null,sound:true,started:false};
 try{S.sound=localStorage.getItem("sound")!=="off"}catch(e){}
 
@@ -3275,7 +3282,7 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
-  {id:"2026-12-16-admin-update",date:"12월 16일",title:"관리자 기능 및 이용 안내 개선",items:["관리자 화면을 항목별로 정리하고 출석 통계는 최근 7일을 먼저 보여주도록 간결하게 바꿨어요.","사용자별 활동 기록에 게시판 댓글과 댓글이 작성된 게시글 제목이 표시돼요.","사용자를 차단할 때 사유를 입력할 수 있고, 차단된 사용자가 접속하면 차단 사유 안내가 표시돼요.","매일 자동 출석체크와 관리자 출석 통계를 추가했어요."]},
+  {id:"2026-12-16-admin-update",date:"12월 16일",title:"관리자 기능 및 이용 안내 개선",items:["관리자 화면을 항목별로 정리하고 출석 통계는 최근 7일을 먼저 보여주도록 간결하게 바꿨어요.","사용자별 활동 기록에 게시판 댓글과 댓글이 작성된 게시글 제목이 표시돼요.","사용자를 차단할 때 사유를 입력할 수 있고, 차단된 사용자가 접속하면 차단 사유 안내가 표시돼요.","매일 자동 출석체크와 관리자 출석 통계를 추가했어요.","내 게시글에 새 댓글이 달리면 상단 🔔 알림에서 확인할 수 있어요."]},
   {id:"2026-12-16-attendance",date:"12월 16일",title:"매일 출석체크 기능 추가",items:["로그인하고 접속하면 하루에 한 번 자동으로 출석체크돼요.","관리자 탭에서 오늘 출석 인원, 최근 30일 출석 통계, 사용자별 누적 출석 횟수를 확인할 수 있어요."]},
   {id:"2026-12-07-convenience",date:"12월 7일",title:"게시글 저장 · 임시글 관리",items:["게시글을 북마크로 저장하고 게시판에서 모아 볼 수 있어요.","글쓰기 화면에서 자동 저장된 임시글을 불러오거나 삭제할 수 있어요."]},
   {id:"2026-12-05-rec-periods",date:"12월 5일",title:"주간·월간 추천 게시글 개선",items:["주간 추천은 최근 7일, 월간 추천은 최근 30일 이내의 게시글을 대상으로 해요.","게시판 첫 화면의 추천 게시글 영역에 최대 3개까지 표시돼요.","추천 수와 댓글 수를 게시글 데이터와 별도로 집계해 추천 목록이 정상적으로 표시되도록 개선했어요."]},
@@ -3561,6 +3568,34 @@ async function recordDailyAttendance(){
   }
 }
 
+/* ---------- 게시판 댓글 알림 ---------- */
+async function loadCommentNotices(){
+  if(!S.uid)return;
+  try{
+    const rows=must(await sb.from("comment_notifications").select("id,post_id,comment_id,actor_id,content,created_at,read_at").eq("user_id",S.uid).order("created_at",{ascending:false}).limit(50));
+    S.notices=rows||[];
+    const unread=S.notices.filter(n=>!n.read_at).length;
+    const badge=$("#commentNoticeCount");if(badge){badge.textContent=unread>99?"99+":String(unread);badge.hidden=!unread;}
+  }catch(e){console.warn("댓글 알림:",e);}
+}
+function openCommentNotices(){
+  const back=h("div",{class:"notice-back",role:"dialog","aria-modal":"true","aria-label":"댓글 알림"});
+  const close=()=>back.remove();
+  back.addEventListener("click",e=>{if(e.target===back)close();});
+  const list=h("div",{class:"notice-list"});
+  const draw=()=>{
+    list.replaceChildren(...(S.notices.length?S.notices.map(n=>h("button",{class:"notice-item"+(!n.read_at?" unread":""),onclick:async()=>{
+      try{if(!n.read_at)must(await sb.from("comment_notifications").update({read_at:new Date().toISOString()}).eq("id",n.id).eq("user_id",S.uid));}catch(e){handleErr(e);}
+      close();loadCommentNotices();go("board",{name:"post",id:n.post_id});
+    }},h("span",{},n.content||"내 게시글에 새 댓글이 달렸어요."),h("small",{},fmt(n.created_at)))):[h("p",{class:"empty"},"새 댓글 알림이 없어요.")]));
+  };
+  const markAll=h("button",{class:"btn",onclick:async()=>{try{must(await sb.from("comment_notifications").update({read_at:new Date().toISOString()}).eq("user_id",S.uid).is("read_at",null));await loadCommentNotices();draw();}catch(e){handleErr(e);}}},"모두 읽음");
+  const closeBtn=h("button",{class:"btn",onclick:close},"닫기");
+  back.append(h("section",{class:"notice-panel"},h("div",{class:"row",style:"justify-content:space-between;align-items:center"},h("h2",{},"댓글 알림"),h("div",{class:"row"},markAll,closeBtn)),list));
+  draw();document.body.append(back);
+}
+$("#commentNotices").addEventListener("click",async()=>{await loadCommentNotices();openCommentNotices();});
+
 /* ---------- 시작 ---------- */
 async function startApp(){
   S.posts=[];S.postsLoaded=false;S.seenPosts=null;S.rooms={};S.dmOther={};S.roomsLoaded=false;S.roomsFirst=true;
@@ -3568,7 +3603,8 @@ async function startApp(){
   S.mutes=new Set();
   S.invites=[];S.invLoaded=false;S.invHadLoad=false;
   go("board");
-  loadPosts();loadRooms();loadFriends();loadMutes();loadInvites();
+  loadPosts();loadRooms();loadFriends();loadMutes();loadInvites();loadCommentNotices();
+  if(S.noticePoll)clearInterval(S.noticePoll);S.noticePoll=setInterval(()=>{if(S.started&&!document.hidden)loadCommentNotices();},30000);
   siteNoticeFirst=true;loadSiteNotice();
   subscribeGlobal();
   // 초대는 실시간이 막혀 있어도 보이도록 주기적으로 다시 불러와요
@@ -3593,12 +3629,13 @@ function subscribeGlobal(){
     .on("postgres_changes",{event:"*",schema:"public",table:"site_notice"},debounce(loadSiteNotice,300))
     .on("postgres_changes",{event:"*",schema:"public",table:"likes"},rp)
     .on("postgres_changes",{event:"*",schema:"public",table:"comments"},rp)
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"comment_notifications",filter:"user_id=eq."+S.uid},()=>{loadCommentNotices();beep();toast("내 게시글에 새 댓글이 달렸어요");sysNotify("다정챗 댓글 알림","내 게시글에 새 댓글이 달렸어요.");})
     .subscribe();
 }
 async function onSession(session){
   if(!session){
     if(S.gch){sb.removeChannel(S.gch);S.gch=null;}
-    clearCur();S.uid=null;S.me=null;S.started=false;drawSiteNotice();viewLogin();return;
+    clearCur();if(S.noticePoll)clearInterval(S.noticePoll);S.noticePoll=null;S.uid=null;S.me=null;S.started=false;drawSiteNotice();viewLogin();return;
   }
   if(S.started&&S.uid===session.user.id)return;
   S.uid=session.user.id;S.anon=!!session.user.is_anonymous;S.started=true;
