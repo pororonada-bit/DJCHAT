@@ -1099,7 +1099,7 @@ function chatTooFast(){const n=Date.now();while(_chatTs.length&&n-_chatTs[0]>100
 function badgeEl(uid){if(!(S.badge&&S.badge[uid])||!S.admin)return null;const sup=!!(S.supers&&S.supers[uid]);return h("span",{class:"admin-tag",title:sup?"창조자":"관리자"},sup?"창조자":"관리자");}
 function nameSpan(uid,link){const p={"data-uid":uid||""};if(link){p.class="pf";p["data-pf"]=uid||"";}return h("span",p,S.names[uid]||"…",badgeEl(uid));}
 function avEl(uid,link,size){const p={class:"av"+(size?" "+size:"")+(link?" pf":""),"data-initial":uid||""};if(link)p["data-pf"]=uid||"";else p["aria-hidden"]="true";return h("span",p,"·");}
-document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pf]");if(t&&t.dataset.pf)showProfile(t.dataset.pf);});
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pf]");if(t&&t.dataset.pf){e.stopPropagation();showProfile(t.dataset.pf);}});
 function paintNames(){
   for(const e of document.querySelectorAll("[data-uid]")){const id=e.dataset.uid;if(id&&S.names[id])e.replaceChildren(S.names[id],...[badgeEl(id)].filter(Boolean));}
   for(const e of document.querySelectorAll("[data-initial]")){
@@ -1455,6 +1455,10 @@ function rxSum(id){
   const m=S.postRx&&S.postRx.get(id);if(!m||!m.size)return null;
   return h("span",{},[...m].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([e,n])=>e+n).join(" "));
 }
+function bookmarkKey(){return "djchat:bookmarks:"+(S.uid||"guest");}
+function getBookmarks(){try{return JSON.parse(localStorage.getItem(bookmarkKey())||"[]").map(String);}catch(e){return [];}}
+function isBookmarked(id){return getBookmarks().includes(String(id));}
+function toggleBookmark(id){const a=getBookmarks(),k=String(id),i=a.indexOf(k);if(i>=0)a.splice(i,1);else a.unshift(k);try{localStorage.setItem(bookmarkKey(),JSON.stringify(a.slice(0,500)));}catch(e){}return i<0;}
 function boardSort(){try{return localStorage.getItem("boardSort")||"new";}catch(e){return "new";}}
 const DEFAULT_REC_RULE={likes:3,comments:2,views:10};
 function getRecRule(){
@@ -1530,7 +1534,7 @@ function drawTodayRec(){
     return h("li",{},h("button",{class:"rec-item",onclick:()=>go("board",{name:"post",id:p.id})},
       h("span",{class:"rec-item-main"},
         h("span",{class:"rec-item-pt"},p.title),
-        h("span",{class:"rec-item-pm"},nameSpan(p.author),h("span",{},"추천 "+(p.likeN||0)),h("span",{},"댓글 "+(p.cmtN||0)),h("span",{},"조회 "+(p.views||0))),
+        h("span",{class:"rec-item-pm"},nameSpan(p.author,true),h("span",{},"추천 "+(p.likeN||0)),h("span",{},"댓글 "+(p.cmtN||0)),h("span",{},"조회 "+(p.views||0))),
         renderPostTags(p)),
       firstImg?h("img",{class:"rec-item-thumb",src:firstImg,alt:"미리보기",loading:"lazy",decoding:"async"}):null));
   };
@@ -1552,6 +1556,9 @@ function drawTodayRec(){
 }
 function viewBoard(main){
   const recommendedPage=S.view&&S.view.name==="recommended";
+  const userPostsPage=S.view&&S.view.name==="userPosts";
+  const userPostsUid=userPostsPage?S.view.uid:null;
+  const userPostsName=userPostsPage?(S.names[userPostsUid]||"사용자"):"";
   const recommendedPeriod=S.view&&S.view.period==="monthly"?"monthly":"weekly";
   const bsearch=h("input",{type:"text",class:"bsearch",placeholder:"🔍 제목, 글쓴이, 태그로 찾기",value:S.boardQ||"",enterkeyhint:"search","aria-label":"게시글 검색"});
   bsearch.addEventListener("input",async()=>{S.boardQ=bsearch.value;await fillNamesFor(S.posts.map(p=>p.author));updatePostList();});
@@ -1594,16 +1601,18 @@ function viewBoard(main){
   tagFilter.id="boardtagfilter";
   drawTagFilter();
   S.refreshBoardTags=drawTagFilter;
-  main.append(h("div",{class:"head"},h("h1",{text:recommendedPage?(recommendedPeriod==="weekly"?"🔥 주간 추천 게시글":"🔥 월간 추천 게시글"):"게시판"}),
-      recommendedPage?h("button",{class:"btn",onclick:()=>go("board")},"게시판으로"):h("button",{class:"btn primary",onclick:()=>go("board",{name:"write"})},"글쓰기")),
+  const savedBtn=!recommendedPage&&!userPostsPage?h("button",{class:"btn","aria-pressed":String(!!S.showBookmarks),onclick:()=>{S.showBookmarks=!S.showBookmarks;savedBtn.classList.toggle("primary",!!S.showBookmarks);savedBtn.textContent=S.showBookmarks?"전체 게시글":"🔖 저장한 글";updatePostList();}},S.showBookmarks?"전체 게시글":"🔖 저장한 글"):null;
+  const myPostsBtn=!recommendedPage&&!userPostsPage?h("button",{class:"btn",onclick:()=>go("board",{name:"userPosts",uid:S.uid})},"내가 쓴 글"):null;
+  main.append(h("div",{class:"head"},h("h1",{text:recommendedPage?(recommendedPeriod==="weekly"?"🔥 주간 추천 게시글":"🔥 월간 추천 게시글"):userPostsPage?userPostsName+"님이 쓴 글":"게시판"}),
+      recommendedPage||userPostsPage?h("button",{class:"btn",onclick:()=>go("board")},"게시판으로"):h("div",{class:"row",style:"gap:6px"},myPostsBtn,savedBtn,h("button",{class:"btn primary",onclick:()=>go("board",{name:"write"})},"글쓰기"))),
     recommendedPage?recPageTabs:null,
-    !recommendedPage?h("div",{id:"todayrec"}):null,
-    !recommendedPage?bannerRow:null,
-    !recommendedPage?h("button",{class:"panel",style:"display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;margin:0 0 10px;padding:10px 14px;font:inherit;color:inherit",onclick:()=>showNews(true),"aria-label":"업데이트 내역 보기"},
+    !recommendedPage&&!userPostsPage?h("div",{id:"todayrec"}):null,
+    !recommendedPage&&!userPostsPage?bannerRow:null,
+    !recommendedPage&&!userPostsPage?h("button",{class:"panel",style:"display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;margin:0 0 10px;padding:10px 14px;font:inherit;color:inherit",onclick:()=>showNews(true),"aria-label":"업데이트 내역 보기"},
       h("span",{class:"pin-tag",style:"margin:0"},"업데이트"),
       h("span",{style:"flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},NEWS[0].date+" · "+NEWS[0].title),
       h("span",{class:"hint",style:"margin:0;white-space:nowrap"},"전체 보기 ›")):null,
-    !recommendedPage?bsearch:null,!recommendedPage?tagFilter:null,!recommendedPage?sorts:null,
+    !recommendedPage&&!userPostsPage?bsearch:null,!recommendedPage&&!userPostsPage?tagFilter:null,!recommendedPage?sorts:null,
     h("ul",{class:"posts",id:"postlist"}));
   updatePostList();
 }
@@ -1615,6 +1624,8 @@ function updatePostList(){
   if(S.postsError){ul.append(h("li",{class:"empty"},"게시글을 불러오지 못했어요. 새로고침하거나 잠시 후 다시 시도해 주세요."));return;}
   if(!S.posts.length){ul.append(h("li",{class:"empty"},"아직 글이 없어요. 첫 글을 써 보세요."));return;}
   const recommendedPage=S.view&&S.view.name==="recommended";
+  const userPostsPage=S.view&&S.view.name==="userPosts";
+  const userPostsUid=userPostsPage?S.view.uid:null;
   const mode=boardSort();
   if(recommendedPage){
     const info=getRecommendedPosts(recommendedPeriod);
@@ -1624,21 +1635,25 @@ function updatePostList(){
   // 공지글은 정렬과 상관없이 항상 맨 위에
   const q=(S.boardQ||"").trim().toLowerCase();
   const selectedTag=S.boardTag||"";
-  const match=p=>recommendedPage||((!q||(p.title||"").toLowerCase().includes(q)||(S.names[p.author]||"").toLowerCase().includes(q)||postTagList(p).some(t=>t.toLowerCase().includes(q)))&&(!selectedTag||postTagList(p).includes(selectedTag)));
+  const match=p=>(userPostsPage?p.author===userPostsUid:true)&&(recommendedPage||((!q||(p.title||"").toLowerCase().includes(q)||(S.names[p.author]||"").toLowerCase().includes(q)||postTagList(p).some(t=>t.toLowerCase().includes(q)))&&(!selectedTag||postTagList(p).includes(selectedTag))));
   const recInfo=recommendedPage?getRecommendedPosts(recommendedPeriod):null;
   const recSet=recInfo?new Set(recInfo.posts.map(p=>p.id)):null;
   const pins=recommendedPage?[]:S.posts.filter(p=>p.pinned&&match(p)).sort((a,b)=>ms(b.pinned_at||b.created_at)-ms(a.pinned_at||a.created_at));
-  const list=S.posts.filter(p=>!p.pinned&&match(p)&&(!recommendedPage||recSet.has(p.id)));
+  const savedSet=new Set(getBookmarks());
+  const list=S.posts.filter(p=>!p.pinned&&match(p)&&(!recommendedPage||recSet.has(p.id))&&(!S.showBookmarks||savedSet.has(String(p.id))));
   if(!pins.length&&!list.length){ul.append(h("li",{class:"empty"},recommendedPage?(recommendedPeriod==="weekly"?"최근 7일 동안 작성된 추천 게시글이 아직 없어요.":"최근 30일 동안 작성된 추천 게시글이 아직 없어요."):"검색 결과가 없어요."));return;}
   if(mode==="likes")list.sort((a,b)=>(b.likeN||0)-(a.likeN||0)||t(b)-t(a));
   else if(mode==="comments")list.sort((a,b)=>(b.cmtN||0)-(a.cmtN||0)||t(b)-t(a));
   for(const p of [...pins,...list]){
     const {firstImg}=getPostPreviewMedia(p);
-    ul.append(h("li",{},h("button",{class:"post-row"+(p.pinned?" pinned":""),onclick:()=>go("board",{name:"post",id:p.id})},
-      h("span",{class:"post-main"},
-        h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(firstImg?"📷 ":"")+p.title),
-        h("span",{class:"pm"},nameSpan(p.author),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))),renderPostTags(p)),
-      buildPostPreviewEl(p))));
+    const row=h("div",{class:"post-row-wrap",style:"display:flex;align-items:stretch;gap:6px"},
+      h("button",{class:"post-row"+(p.pinned?" pinned":""),style:"flex:1;min-width:0",onclick:()=>go("board",{name:"post",id:p.id})},
+        h("span",{class:"post-main"},
+          h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(firstImg?"📷 ":"")+p.title),
+          h("span",{class:"pm"},nameSpan(p.author,true),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))),renderPostTags(p)),
+        buildPostPreviewEl(p)),
+      h("button",{class:"btn",type:"button",style:"align-self:center;white-space:nowrap;padding:8px",title:isBookmarked(p.id)?"저장 취소":"게시글 저장",onclick:e=>{e.stopPropagation();const on=toggleBookmark(p.id);toast(on?"게시글을 저장했어요":"저장을 취소했어요");if(S.showBookmarks&&!on)updatePostList();else e.currentTarget.textContent=on?"🔖":"☆";}},isBookmarked(p.id)?"🔖":"☆"));
+    ul.append(h("li",{},row));
   }
   fillNames();
 }
@@ -1857,8 +1872,17 @@ function viewWrite(main,post=null){
       toast(S.admin&&pinChk.checked?"공지로 올렸어요":"글을 등록했어요");loadPosts();go("board",{name:"post",id:row.id});
     }catch(e){handleErr(e);}finally{saving=false;updateCount();}
   });
+  const draftPanel=h("div",{class:"panel",hidden:true,style:"margin-bottom:10px"});
+  const draftListBtn=h("button",{class:"btn",type:"button",onclick:()=>{
+    const keys=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("draft:post:"+uid))keys.push(k);}}catch(e){}
+    draftPanel.hidden=!draftPanel.hidden;
+    if(!draftPanel.hidden){
+      const entries=keys.map(k=>{let d=null;try{d=JSON.parse(localStorage.getItem(k)||"null");}catch(e){}return {k,d};}).filter(x=>x.d&&(x.d.t||x.d.html||x.d.b));
+      draftPanel.replaceChildren(h("h3",{},"저장된 임시글"),...(entries.length?entries.map(({k,d})=>h("div",{class:"row",style:"justify-content:space-between;gap:8px;margin:6px 0"},h("button",{class:"link",style:"text-align:left;min-width:0",onclick:()=>{title.value=d.t||"";tagsInput.value=d.tags||"";editor.innerHTML=d.html?cleanRichPostHTML(d.html):(d.b||"");updateCount();draftPanel.hidden=true;toast("임시글을 불러왔어요");}},(d.t||"제목 없는 글")+(k.includes(":edit:")?" (수정 중)":"")),h("button",{class:"btn danger",onclick:()=>{try{localStorage.removeItem(k);}catch(e){}draftListBtn.click();toast("임시글을 삭제했어요");}},"삭제"))):[h("p",{class:"hint"},"저장된 임시글이 없어요.")])));
+    }
+  }},"🗂 임시저장 목록");
   main.append(h("div",{class:"head"},h("h1",{text:edit?"글 수정":"글쓰기"})),
-    h("div",{class:"write"},title,tagsInput,
+    h("div",{class:"write"},title,tagsInput,draftListBtn,draftPanel,
       h("div",{class:"rich-toolbar"},boldBtn,italicBtn,quoteBtn,photoBtn,fileBtn,emojiBtn,previewBtn),
       editor,preview,count,emoPanel,
       h("p",{class:"hint"},"사진, 파일(최대 20MB), 이모티콘은 커서가 있는 위치에 삽입돼요. 사진은 최대 10장, 글은 최대 100,000자까지 작성할 수 있어요."),
@@ -1940,6 +1964,7 @@ function viewPost(main,id){
     likeBtn.addEventListener("click",async()=>{likeBtn.disabled=true;
       try{if(liked)must(await sb.from("likes").delete().eq("post_id",id).eq("user_id",S.uid));else must(await sb.from("likes").insert({post_id:id}));await loadLikes();}
       catch(e){handleErr(e);}likeBtn.disabled=false;});
+    const bookmarkBtn=h("button",{class:"btn","aria-pressed":String(isBookmarked(id)),onclick:()=>{const on=toggleBookmark(id);bookmarkBtn.textContent=on?"🔖 저장됨":"☆ 저장";bookmarkBtn.setAttribute("aria-pressed",String(on));toast(on?"게시글을 저장했어요":"저장을 취소했어요");}},isBookmarked(id)?"🔖 저장됨":"☆ 저장");
     const editBtn=S.uid&&post.author===S.uid?h("button",{class:"btn",onclick:()=>{
       if(post.author!==S.uid)return;
       main.replaceChildren();viewWrite(main,post);window.scrollTo(0,0);
@@ -1953,7 +1978,7 @@ function viewPost(main,id){
     art.replaceChildren(post.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,h("h1",{},post.title),h("div",{class:"pm"},nameSpan(post.author,true),h("span",{},fmt(post.created_at)),h("span",{},"조회 "+(post.views||0))),renderPostTags(post),
       fillPostBody(h("div",{class:"body"}),post.body||""),
       !isRichPost(post.body)&&post.images&&post.images.length?h("div",{class:"imgs"},post.images.map(u=>photoLink(u))):null,
-      rxBox,h("div",{class:"post-actions"},likeBtn,pinBtn,editBtn,del));
+      rxBox,h("div",{class:"post-actions"},likeBtn,bookmarkBtn,pinBtn,editBtn,del));
     fillNames();
   };
   const loadPost=async()=>{try{const {data}=await sb.from("posts").select("*").eq("id",id).maybeSingle();post=data||null;draw();}catch(e){console.warn(e);}};
@@ -2184,6 +2209,34 @@ async function loadPublic(){
 }
 /* ---------- 관리 ---------- */
 function viewAdmin(main){
+  const attendanceSummary=h("div",{class:"row",style:"gap:8px;flex-wrap:wrap"});
+  const attendanceDaily=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
+  const attendanceUsers=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
+  const attendanceRefresh=h("button",{class:"btn"},"새로고침");
+  const loadAttendanceStats=async()=>{
+    attendanceRefresh.disabled=true;
+    attendanceDaily.replaceChildren(h("li",{class:"empty"},"불러오는 중…"));
+    attendanceUsers.replaceChildren(h("li",{class:"empty"},"불러오는 중…"));
+    try{
+      const stats=must(await sb.rpc("admin_attendance_stats"));
+      attendanceSummary.replaceChildren(
+        h("div",{class:"panel",style:"margin:0;flex:1;min-width:105px"},h("div",{class:"hint"},"오늘 출석"),h("strong",{style:"font-size:24px"},(Number(stats.today_count)||0)+"명")),
+        h("div",{class:"panel",style:"margin:0;flex:1;min-width:105px"},h("div",{class:"hint"},"누적 출석"),h("strong",{style:"font-size:24px"},(Number(stats.total_count)||0)+"회")),
+        h("div",{class:"panel",style:"margin:0;flex:1;min-width:105px"},h("div",{class:"hint"},"출석 사용자"),h("strong",{style:"font-size:24px"},(Number(stats.user_count)||0)+"명"))
+      );
+      const daily=Array.isArray(stats.daily)?stats.daily:[];
+      attendanceDaily.replaceChildren(...(daily.length?daily.map(d=>h("li",{},h("span",{class:"fn"},String(d.day||"").slice(5).replace("-","/") ),h("strong",{},(Number(d.count)||0)+"명"))):[h("li",{class:"empty"},"출석 기록이 없어요.")]));
+      const people=Array.isArray(stats.users)?stats.users:[];
+      attendanceUsers.replaceChildren(...(people.length?people.map((u,i)=>h("li",{},h("span",{class:"fn"},(i+1)+". "+(u.name||"이름 없음"),h("span",{class:"sub"},"최근 출석: "+(u.last_date||"기록 없음"))),h("strong",{},(Number(u.total_days)||0)+"회"))):[h("li",{class:"empty"},"출석 기록이 없어요.")]));
+    }catch(e){
+      console.warn("attendance stats",e);
+      attendanceSummary.replaceChildren(h("p",{class:"hint"},"출석 통계를 불러오지 못했어요. 아래 출석체크 SQL을 Supabase에서 먼저 실행해 주세요."));
+      attendanceDaily.replaceChildren(h("li",{class:"empty"},"통계 설정이 필요해요."));
+      attendanceUsers.replaceChildren(h("li",{class:"empty"},"통계 설정이 필요해요."));
+    }
+    attendanceRefresh.disabled=false;
+  };
+  attendanceRefresh.addEventListener("click",loadAttendanceStats);
   const search=h("input",{type:"text",placeholder:"닉네임 또는 친구 코드로 찾기"});
   const ul=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
   const rl=h("ul",{class:"ulist"},h("li",{class:"empty"},"불러오는 중…"));
@@ -2323,6 +2376,10 @@ function viewAdmin(main){
   });
 
   main.append(h("div",{class:"head"},h("h1",{text:"관리"})),
+    h("div",{class:"panel"},h("div",{class:"head",style:"margin-bottom:8px"},h("h2",{},"📅 출석 통계"),attendanceRefresh),
+      attendanceSummary,
+      h("h2",{style:"margin-top:14px"},"최근 30일 출석"),attendanceDaily,
+      h("h2",{style:"margin-top:14px"},"사용자별 누적 출석"),attendanceUsers),
     h("div",{class:"panel"},h("h2",{},"🔥 주간·월간 추천 공통 기준 (모두 충족)"),
       h("div",{class:"row",style:"align-items:center;flex-wrap:wrap"},
         h("span",{class:"hint",style:"margin:0"},"추천"),rrLikes,
@@ -2338,7 +2395,7 @@ function viewAdmin(main){
     h("div",{class:"panel"},h("h2",{},"사람"),search,h("div",{style:"margin-top:8px"},ul)),
     activityPanel,
     h("div",{class:"panel"},h("h2",{},"채팅방 (1:1 채팅 제외)"),rl));
-  loadUsers();loadAllRooms();
+  loadUsers();loadAllRooms();loadAttendanceStats();
 }
 async function fillNamesFor(ids){const need=ids.filter(i=>!(i in S.names));if(!need.length)return;try{await fetchProfiles(need);}catch(e){}}
 
@@ -3072,6 +3129,8 @@ async function showProfile(uid){
     h("p",{class:"pc-bio"+(bio?"":" none")},bio||"한 줄 소개가 없어요."),
     code?h("div",{class:"pc-code"},h("span",{class:"hint"},"친구 코드"),h("button",{class:"code",title:"복사",onclick:()=>copy(code)},code)):null,
     h("div",{class:"pc-act"},act),
+    h("div",{class:"pc-act",style:"margin-top:10px"},
+      h("button",{class:"btn",onclick:()=>{close();go("board",{name:"userPosts",uid});}},"작성한 글 보기")),
     mod.length?h("div",{class:"pc-act",style:"margin-top:10px"},mod):null));
   paintNames();
 }
@@ -3113,6 +3172,8 @@ function profilePanel(){
 
 /* ---------- 새 소식 (업데이트 내역) : 새 내역은 NEWS 맨 위에 추가해요 ---------- */
 const NEWS=[
+  {id:"2026-12-16-attendance",date:"12월 16일",title:"매일 출석체크 기능 추가",items:["로그인하고 접속하면 하루에 한 번 자동으로 출석체크돼요.","관리자 탭에서 오늘 출석 인원, 최근 30일 출석 통계, 사용자별 누적 출석 횟수를 확인할 수 있어요."]},
+  {id:"2026-12-07-convenience",date:"12월 7일",title:"게시글 저장 · 임시글 관리",items:["게시글을 북마크로 저장하고 게시판에서 모아 볼 수 있어요.","글쓰기 화면에서 자동 저장된 임시글을 불러오거나 삭제할 수 있어요."]},
   {id:"2026-12-05-rec-periods",date:"12월 5일",title:"주간·월간 추천 게시글 개선",items:["주간 추천은 최근 7일, 월간 추천은 최근 30일 이내의 게시글을 대상으로 해요.","게시판 첫 화면의 추천 게시글 영역에 최대 3개까지 표시돼요.","추천 수와 댓글 수를 게시글 데이터와 별도로 집계해 추천 목록이 정상적으로 표시되도록 개선했어요."]},
   {id:"2026-12-05-tags-rec-month",date:"12월 5일",title:"게시글 태그 · 추천 게시글 기간 개편",items:["게시글 작성과 수정에서 최대 5개의 태그를 설정할 수 있어요.","게시판에서 태그를 눌러 같은 태그가 붙은 글만 모아 볼 수 있어요.","추천·댓글·조회수 기준을 모두 충족한 최근 1개월 이내의 글이 추천 게시글에 노출돼요.","추천 게시글 더보기를 누르면 추천 게시글 전용 목록으로 이동해요."]},
   {id:"2026-12-02-files-rec-thumb",date:"12월 2일",title:"파일 전송 · 주간 추천글 · 목록 미리보기 이미지 추가",items:[
@@ -3385,6 +3446,17 @@ function updateFriends(){
   fillNames();
 }
 
+/* ---------- 매일 출석체크 ---------- */
+async function recordDailyAttendance(){
+  try{
+    const recorded=must(await sb.rpc("record_daily_attendance"));
+    if(recorded===true)toast("📅 오늘 출석체크 완료!");
+  }catch(e){
+    console.warn("daily attendance",e);
+    toast("출석체크 설정이 필요해요. Supabase에 daily-attendance.sql을 실행해 주세요.");
+  }
+}
+
 /* ---------- 시작 ---------- */
 async function startApp(){
   S.posts=[];S.postsLoaded=false;S.seenPosts=null;S.rooms={};S.dmOther={};S.roomsLoaded=false;S.roomsFirst=true;
@@ -3440,6 +3512,7 @@ async function onSession(session){
     S.supers={};try{const r=await sb.rpc("super_ids");(r.data||[]).forEach(x=>{S.supers[x.uid]=true;});}catch(e){}
     S.admin=S.isAdmin&&adminModeOn();
     if(S.isAdmin)syncAdminBadge();
+    await recordDailyAttendance();
     startApp();
     if(!guideSeen()){markNewsSeen();setTimeout(showGuide,600);}else setTimeout(showNews,900);
     syncPush();
