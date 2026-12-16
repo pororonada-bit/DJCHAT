@@ -242,7 +242,12 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--accent)}
 .lb-bar .danger{color:#ff9a90}
 .lb-img{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;padding:6px}
 .lb-img img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
-.bsearch{margin-bottom:10px}
+.bsearch{margin:0 0 5px!important;height:36px!important;min-height:36px;padding:6px 11px!important;font-size:13px!important;box-sizing:border-box}
+/* 검색·태그 영역을 줄여 게시글 목록이 더 많이 보이도록 */
+.tag-filter{display:flex;flex-wrap:nowrap;gap:5px;margin:0 0 7px;padding:1px 0 4px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.tag-filter .btn{flex:0 0 auto;min-height:28px;padding:4px 10px;font-size:12px;line-height:1.2;border-radius:999px}
+.tag-filter::-webkit-scrollbar{height:3px}
+.tag-filter::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
 /* 게시판 */
 .posts{list-style:none;margin:0;padding:0;background:var(--surface);border-radius:12px;border:1px solid var(--line);overflow:hidden}
 .posts li+li{border-top:1px solid var(--line)}
@@ -581,10 +586,10 @@ button.rd:hover{text-decoration-color:currentColor}
 .activity-modal .activity-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
 .notice-count{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;border-radius:20px;background:#e5484d;color:#fff;font-size:10px;position:absolute;top:0;right:0}
 #commentNotices{position:relative}
-.notice-back{position:fixed;inset:0;z-index:80;background:#0009;display:flex;align-items:flex-start;justify-content:center;padding:76px 12px 12px}
-.notice-panel{width:min(460px,100%);max-height:min(75dvh,620px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 12px 40px #0008}
-.notice-item{display:block;width:100%;text-align:left;padding:12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit}
-.notice-item.unread{background:var(--soft);font-weight:700}.notice-item small{display:block;color:var(--muted);font-weight:400;margin-top:4px}
+.notice-back{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.58)!important;display:flex;align-items:flex-start;justify-content:center;padding:76px 12px 12px}
+.notice-panel{width:min(460px,100%);max-height:min(75dvh,620px);overflow:auto;background:#fff!important;color:#202124!important;opacity:1!important;border:1px solid #d9dce1;border-radius:16px;padding:16px;box-shadow:0 12px 40px #0008;backdrop-filter:none!important}
+.notice-item{display:block;width:100%;text-align:left;padding:12px;border:0;border-bottom:1px solid #e5e7eb;background:#fff!important;color:#202124!important;opacity:1!important}
+.notice-item.unread{background:#eef4ff!important;font-weight:700}.notice-item small{display:block;color:#626b78!important;font-weight:400;margin-top:4px}
 
 </style>
 </head>
