@@ -1711,7 +1711,7 @@ function updatePostList(){
   for(const p of [...pins,...list]){
     const {firstImg}=getPostPreviewMedia(p);
     const row=h("div",{class:"post-row-wrap",style:"display:flex;align-items:stretch;gap:6px"},
-      h("button",{class:"post-row"+(p.pinned?" pinned":""),style:"flex:1;min-width:0",onclick:()=>go("board",{name:"post",id:p.id})},
+      h("button",{class:"post-row"+(p.pinned?" pinned":""),style:"flex:1;min-width:0",onclick:e=>{if(e.target.closest&&e.target.closest("[data-pf]"))return;go("board",{name:"post",id:p.id});}},
         h("span",{class:"post-main"},
           h("span",{class:"pt"},p.pinned?h("span",{class:"pin-tag"},"📌 공지"):null,(firstImg?"📷 ":"")+p.title),
           h("span",{class:"pm"},nameSpan(p.author,true),h("span",{},fmt(p.created_at)),h("span",{},"조회 "+(p.views||0)),h("span",{},"추천 "+(p.likeN||0)),rxSum(p.id),h("span",{},"댓글 "+(p.cmtN||0))),renderPostTags(p)),
