@@ -1161,7 +1161,7 @@ function chatTooFast(){const n=Date.now();while(_chatTs.length&&n-_chatTs[0]>100
 function badgeEl(uid){if(!(S.badge&&S.badge[uid])||!S.admin)return null;const sup=!!(S.supers&&S.supers[uid]);return h("span",{class:"admin-tag",title:sup?"창조자":"관리자"},sup?"창조자":"관리자");}
 function nameSpan(uid,link){const p={"data-uid":uid||""};if(link){p.class="pf";p["data-pf"]=uid||"";}return h("span",p,S.names[uid]||"…",badgeEl(uid));}
 function avEl(uid,link,size){const p={class:"av"+(size?" "+size:"")+(link?" pf":""),"data-initial":uid||""};if(link)p["data-pf"]=uid||"";else p["aria-hidden"]="true";return h("span",p,"·");}
-document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pf]");if(t&&t.dataset.pf){e.stopPropagation();showProfile(t.dataset.pf);}});
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-pf]");if(t&&t.dataset.pf){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();showProfile(t.dataset.pf);}},true);
 function paintNames(){
   for(const e of document.querySelectorAll("[data-uid]")){const id=e.dataset.uid;if(id&&S.names[id])e.replaceChildren(S.names[id],...[badgeEl(id)].filter(Boolean));}
   for(const e of document.querySelectorAll("[data-initial]")){
