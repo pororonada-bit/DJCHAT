@@ -1380,18 +1380,17 @@ function viewLogin(){
   btn.addEventListener("click",submit);
   for(const i of [email,pw,nick])i.addEventListener("keydown",ev=>{if(ev.key==="Enter"&&!ev.isComposing)submit();});
   setMode("login");
-  const emailBox=h("div",{class:"stack",style:"display:none;margin-top:6px"},h("div",{class:"tabs"},tLogin,tSign),email,pw,nick,btn,
+  const emailBox=h("div",{class:"stack",style:"margin-top:6px"},h("div",{class:"tabs"},tLogin,tSign),email,pw,nick,btn,
     h("p",{class:"hint"},"아이디 계정은 다른 기기나 홈 화면 앱에서도 같은 계정으로 들어올 수 있어요. 예전에 이메일로 가입했다면 아이디 칸에 이메일을 그대로 넣으면 돼요. 비밀번호는 찾기 기능이 없으니 꼭 기억해 두세요."));
-  const toggle=h("button",{class:"link",style:"align-self:center;margin-top:8px"},"아이디로 로그인 / 가입하기");
-  toggle.addEventListener("click",()=>{const open=emailBox.style.display==="none";emailBox.style.display=open?"":"none";toggle.textContent=open?"접기":"아이디로 로그인 / 가입하기";});
+  const guestBox=h("div",{class:"stack",style:"display:none;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)"},qNick,qBtn,
+    h("p",{class:"hint"},"가입 없이 닉네임만으로 시작해요. 이 기기의 이 브라우저에 계정이 저장되니, 방문 기록을 지우면 다시 들어올 수 없어요."));
+  const toggle=h("button",{class:"link",style:"align-self:center;margin-top:10px;font-size:13px;opacity:.78"},"게스트로 로그인");
+  toggle.addEventListener("click",()=>{const open=guestBox.style.display==="none";guestBox.style.display=open?"":"none";toggle.textContent=open?"게스트 로그인 닫기":"게스트로 로그인";if(open)qNick.focus();});
 
   $("#main").replaceChildren(h("div",{class:"welcome"},
     h("p",{class:"logo"},"다정챗"),
     h("p",{},"친구들과 글을 나누고 이야기하는 작은 방"),
-    h("div",{class:"stack"},qNick,qBtn,
-      h("p",{class:"hint"},"가입 없이 닉네임만으로 시작해요. 이 기기의 이 브라우저에 계정이 저장되니, 방문 기록을 지우면 다시 들어올 수 없어요."),
-      toggle,emailBox)));
-  qNick.focus();
+    h("div",{class:"stack"},emailBox,toggle,guestBox)));
 }
 
 /* ---------- 게시판 ---------- */
